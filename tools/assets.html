@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <title>অ্যাসেট জেনারেটর</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Atma:wght@500;600;700&family=Galada&family=Great+Vibes&family=Hind+Siliguri:wght@400;500;600;700&family=Tiro+Bangla:ital@0;1&display=swap"
+    />
+    <style>
+      body { margin: 0; padding: 16px; background: #333; color: #fff; font-family: 'Hind Siliguri', sans-serif; }
+      canvas { display: block; max-width: 100%; margin: 0 0 12px; }
+    </style>
+  </head>
+  <body>
+    <p>
+      শুধু লোকাল dev সার্ভারে চলে (<code>npm run dev</code> → <code>/tools/assets.html</code>)। “সেভ করো” চাপলে
+      public/ ফোল্ডারে og.png আর আইকনগুলো লেখা হবে।
+    </p>
+    <button id="save">সেভ করো</button>
+    <div id="out"></div>
+    <script type="module">
+      import { renderCard, loadFonts, heartPath, glow, sparkle, shadow, noShadow, roundRectPath } from '/src/card/render.js';
+      import { getTemplate } from '/src/card/templates.js';
+      import { bnDate } from '/src/content.js';
+
+      await loadFonts();
+      await document.fonts.load('400 120px "Galada"', 'স্যরি');
+
+      const sample = {
+        photo: null,
+        crop: null,
+        to: 'তুমি',
+        headline: 'স্যরি',
+        message: 'রাগ করে থেকো না, প্লিজ। তোমার হাসিটা ছাড়া আমার দিনগুলো একদম ফাঁকা লাগে।',
+        from: 'তোমার আমি',
+        date: bnDate(),
+      };
+
+      function og() {
+        const c = document.createElement('canvas');
+        c.width = 1200;
+        c.height = 630;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 1200, 630);
+        g.addColorStop(0, '#FFF1F3');
+        g.addColorStop(1, '#FFE1E8');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 1200, 630);
+        glow(ctx, 150, 80, 420, [255, 200, 214], 0.7);
+        glow(ctx, 1100, 600, 460, [255, 214, 190], 0.6);
+        for (const [x, y, w, a] of [[90, 520, 40, 0.25], [520, 70, 28, 0.2], [1130, 90, 34, 0.22], [600, 570, 22, 0.2]]) {
+          heartPath(ctx, x, y, w);
+          ctx.fillStyle = `rgba(217,58,99,${a})`;
+          ctx.fill();
+        }
+
+        // ডান দিকে তিনটে কার্ড
+        const cards = [
+          ['night', 795, 330, -0.16, 0.78],
+          ['letter', 1030, 340, 0.15, 0.78],
+          ['blush', 912, 318, 0, 0.9],
+        ];
+        for (const [id, x, y, rot, s] of cards) {
+          const cc = renderCard(document.createElement('canvas'), getTemplate(id), sample, 640);
+          const w = 400 * s;
+          const h = 500 * s;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(rot);
+          shadow(ctx, 'rgba(120,30,60,0.35)', 40, 0, 18);
+          roundRectPath(ctx, -w / 2, -h / 2, w, h, 16);
+          ctx.fillStyle = '#fff';
+          ctx.fill();
+          noShadow(ctx);
+          ctx.save();
+          roundRectPath(ctx, -w / 2, -h / 2, w, h, 16);
+          ctx.clip();
+          ctx.drawImage(cc, -w / 2, -h / 2, w, h);
+          ctx.restore();
+          ctx.restore();
+        }
+
+        // বাম দিকে লেখা
+        const lg = ctx.createLinearGradient(80, 140, 480, 330);
+        lg.addColorStop(0, '#F0567B');
+        lg.addColorStop(1, '#A3214A');
+        ctx.fillStyle = lg;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.font = '400 190px "Galada"';
+        ctx.fillText('স্যরি', 80, 250);
+        ctx.fillStyle = '#6E5A61';
+        ctx.font = '400 40px "Tiro Bangla"';
+        ctx.fillText('যে কথাটা মুখে বলা হয়নি,', 86, 405);
+        ctx.fillText('সেটা বলো একটা কার্ডে।', 86, 462);
+        // পিল
+        ctx.font = '600 26px "Hind Siliguri"';
+        const pill = 'ছবি দাও · মনের কথা লেখো · শেয়ার করো';
+        const pw = ctx.measureText(pill).width + 44;
+        roundRectPath(ctx, 84, 520, pw, 54, 27);
+        ctx.fillStyle = '#D93A63';
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.fillText(pill, 106, 548);
+        return c;
+      }
+
+      function icon(size, round = false) {
+        const c = document.createElement('canvas');
+        c.width = c.height = size;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, size, size);
+        g.addColorStop(0, '#F0567B');
+        g.addColorStop(1, '#B8254F');
+        ctx.fillStyle = g;
+        if (round) {
+          roundRectPath(ctx, 0, 0, size, size, size * 0.22);
+          ctx.fill();
+        } else ctx.fillRect(0, 0, size, size);
+        glow(ctx, size * 0.3, size * 0.25, size * 0.6, [255, 255, 255], 0.18);
+        ctx.save();
+        shadow(ctx, 'rgba(90,0,30,0.35)', size * 0.05, 0, size * 0.02);
+        heartPath(ctx, size / 2, size * 0.52, size * 0.5);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.restore();
+        sparkle(ctx, size * 0.76, size * 0.27, size * 0.05, 'rgba(255,255,255,0.9)');
+        return c;
+      }
+
+      const assets = {
+        'og.png': og(),
+        'icon-512.png': icon(512),
+        'icon-192.png': icon(192),
+        'apple-touch-icon.png': icon(180),
+      };
+      const out = document.getElementById('out');
+      for (const [name, c] of Object.entries(assets)) {
+        const p = document.createElement('p');
+        p.textContent = name;
+        out.append(p, c);
+      }
+
+      async function saveAll() {
+        const done = [];
+        for (const [name, c] of Object.entries(assets)) {
+          const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+          const res = await fetch(`/__save?name=${name}`, { method: 'POST', body: blob });
+          done.push(`${name}: ${res.status}`);
+        }
+        return done;
+      }
+      window.saveAll = saveAll;
+      document.getElementById('save').onclick = async () => alert((await saveAll()).join('\n'));
+    </script>
+  </body>
+</html>

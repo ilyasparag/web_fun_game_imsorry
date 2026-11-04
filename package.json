@@ -1,0 +1,15 @@
+{
+  "name": "sorry-card",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "স্যরি — যাকে স্যরি বলতে চাও, তার ছবি আর মনের কথা দিয়ে সুন্দর একটা কার্ড বানাও",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.3.5"
+  }
+}
