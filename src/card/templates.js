@@ -1,31 +1,70 @@
 import {
   W,
   H,
-  F,
   rng,
   glow,
   grain,
   shadow,
   noShadow,
   heartPath,
+  puffyHeartPath,
   roundRectPath,
   archPath,
   circlePath,
   sparkle,
+  linGrad,
   photoOrPlaceholder,
   fitText,
   drawText,
   textLine,
+  textRuns,
   toLine,
-  headFont,
+  signOff,
   isLatin,
+  fontFor,
   fontStr,
 } from './render.js';
+
+/* ---------- লেখার ছোট সাহায্যকারী ---------- */
+
+// মনের কথা: top থেকে bottom এর মধ্যে আঁটিয়ে আঁকে
+function message(ctx, d, o) {
+  const { top, bottom, x = W / 2, maxW = 820, color, align = 'center', valign = 'middle', ...st } = o;
+  const fit = fitText(ctx, d.message, { ...st, maxW, maxH: bottom - top });
+  const ys = drawText(ctx, fit, { x, y: top, h: bottom - top, color, align, valign });
+  return { fit, ys };
+}
+
+// মনের কথা + নাম একসাথে: top..bottom এর মাঝে মাঝামাঝি বসে, যাতে লেখা ছোট হলেও নিচে ফাঁকা না থাকে
+function textBlock(ctx, d, o) {
+  const { top, bottom, msg, sig = {}, gap = 44, sigH = 58 } = o;
+  const has = !!d.from;
+  const extra = has ? gap + sigH : 0;
+  const fit = fitText(ctx, d.message, { maxW: 820, ...msg, maxH: bottom - top - extra });
+  const y0 = top + (bottom - top - fit.height - extra) / 2;
+  drawText(ctx, fit, { x: W / 2, y: y0, color: msg.color, align: 'center', valign: 'top' });
+  if (has) signature(ctx, d, W / 2, y0 + fit.height + gap + sigH * 0.74, sig);
+}
+
+// "ইতি, নাম" এক লাইনে, y = বেসলাইন
+function signature(ctx, d, x, y, o = {}) {
+  if (!d.from) return;
+  textRuns(
+    ctx,
+    [
+      { text: signOff(d.message), role: 'serif', style: 'italic', size: 34, ...o.label },
+      { text: d.from, role: 'script', size: 56, ...o.name },
+    ],
+    x,
+    y,
+    { align: o.align || 'center', maxW: o.maxW || 760, gap: o.gap ?? 16 }
+  );
+}
 
 /* ---------- ছোট ছোট অলংকার ---------- */
 
 function moon(ctx, x, y, r) {
-  glow(ctx, x, y, r * 3.4, [255, 236, 190], 0.22);
+  glow(ctx, x, y, r * 3.6, [255, 236, 190], 0.2);
   ctx.save();
   circlePath(ctx, x, y, r);
   ctx.clip();
@@ -100,16 +139,48 @@ function waxSeal(ctx, x, y, r) {
   ctx.restore();
 }
 
+// ডাকঘরের ছাপ, ভেতরে আজকের তারিখ
+function postmark(ctx, x, y, r, date, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.18);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 3;
+  circlePath(ctx, 0, 0, r);
+  ctx.stroke();
+  ctx.lineWidth = 1.6;
+  circlePath(ctx, 0, 0, r - 10);
+  ctx.stroke();
+  // ঢেউ খেলানো দাগ
+  ctx.lineWidth = 3;
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    for (let t = 0; t <= 1; t += 0.02) {
+      const px = -r - 190 + t * 175;
+      const py = i * 22 + Math.sin(t * Math.PI * 5) * 6;
+      if (t === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  const [dm, yr] = String(date || '').split(', ');
+  textLine(ctx, 'ডাকঘর', 0, -r * 0.45, { role: 'sans', weight: 600, size: 20, color, maxW: r * 1.3 });
+  textLine(ctx, dm || '', 0, 2, { role: 'sans', weight: 600, size: 26, color, maxW: r * 1.6 });
+  textLine(ctx, yr || '', 0, r * 0.45, { role: 'sans', weight: 500, size: 22, color, maxW: r * 1.3 });
+  ctx.restore();
+}
+
 function drop(ctx, x, y, r) {
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(x + r * 0.12, y + r * 0.22, r, r * 1.12, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(10,20,30,0.2)';
+  ctx.fillStyle = 'rgba(10,20,30,0.18)';
   ctx.fill();
   const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.1, x, y, r * 1.1);
   g.addColorStop(0, 'rgba(255,255,255,0.5)');
-  g.addColorStop(0.55, 'rgba(255,255,255,0.1)');
-  g.addColorStop(1, 'rgba(255,255,255,0.38)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0.08)');
+  g.addColorStop(1, 'rgba(255,255,255,0.36)');
   ctx.beginPath();
   ctx.ellipse(x, y, r, r * 1.1, 0, 0, Math.PI * 2);
   ctx.fillStyle = g;
@@ -139,7 +210,7 @@ function leaf(ctx, x, y, len, rot, color) {
   ctx.restore();
 }
 
-// শিউলি ফুল — সাদা পাপড়ি, কমলা বোঁটা
+// শিউলি ফুল: সাদা পাপড়ি, কমলা বোঁটা
 function shiuli(ctx, x, y, size, rot) {
   ctx.save();
   ctx.translate(x, y);
@@ -325,6 +396,16 @@ function floatHearts(ctx, spots, seed, fill, line) {
   }
 }
 
+// চার কোণে ছোট তারা/ফুলের মতো অলংকারসহ সরু ফ্রেম
+function frame(ctx, inset, color, lw = 2, r = 28) {
+  ctx.save();
+  roundRectPath(ctx, inset, inset, W - inset * 2, H - inset * 2, r);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.stroke();
+  ctx.restore();
+}
+
 const endsWithPunct = (t) => /[।!?.…,]$/.test(t.trim());
 
 /* ---------- ডিজাইনগুলো ---------- */
@@ -332,71 +413,167 @@ const endsWithPunct = (t) => /[।!?.…,]$/.test(t.trim());
 const blush = {
   id: 'blush',
   name: 'গোলাপি আবেশ',
-  pal: ['#FFC9D6', '#FF8FAB', '#FFFFFF'],
-  slot: { x: 255, y: 172, w: 570, h: 600 },
+  pal: ['#FFD6E0', '#FFA3BA', '#FFFFFF'],
+  slot: { x: 290, y: 176, w: 500, h: 506 },
   draw(ctx, d) {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#FFE4EC');
-    g.addColorStop(0.5, '#FFD3DF');
-    g.addColorStop(1, '#FFF0F3');
-    ctx.fillStyle = g;
+    ctx.fillStyle = linGrad(ctx, 0, 0, 0, H, ['#FFE6EE', '#FFDDE7', '#FFEFF2']);
     ctx.fillRect(0, 0, W, H);
-    glow(ctx, 110, 200, 320, [255, 170, 192], 0.55);
-    glow(ctx, 990, 450, 330, [255, 196, 160], 0.45);
-    glow(ctx, 150, 1180, 380, [255, 168, 200], 0.42);
-    glow(ctx, 1000, 1260, 280, [255, 214, 190], 0.5);
+    glow(ctx, 540, 430, 620, [255, 246, 248], 0.55);
+    glow(ctx, 60, 120, 420, [255, 190, 208], 0.38);
+    glow(ctx, 1040, 1300, 460, [255, 214, 196], 0.45);
+    grain(ctx, 0.05, 'overlay');
+    frame(ctx, 38, 'rgba(194,37,92,0.2)');
     floatHearts(
       ctx,
       [
-        [110, 430, 32],
-        [175, 650, 20],
-        [930, 210, 28],
-        [965, 700, 38],
-        [890, 520, 16],
-        [125, 880, 22],
-        [70, 300, 15],
-        [1010, 900, 18],
-        [80, 1080, 16],
-        [1000, 1100, 22],
+        [150, 330, 22],
+        [118, 560, 14],
+        [178, 720, 10],
+        [930, 300, 16],
+        [966, 520, 24],
+        [905, 690, 11],
       ],
       21,
-      'rgba(214,74,112,0.32)',
-      'rgba(214,74,112,0.42)'
+      'rgba(214,70,110,0.28)',
+      'rgba(214,70,110,0.4)'
     );
-    sparkle(ctx, 200, 150, 14, 'rgba(255,255,255,0.9)');
-    sparkle(ctx, 880, 820, 12, 'rgba(255,255,255,0.9)');
-    sparkle(ctx, 950, 130, 9, 'rgba(214,74,112,0.5)');
+    sparkle(ctx, 205, 210, 13, 'rgba(255,255,255,0.95)');
+    sparkle(ctx, 880, 220, 10, 'rgba(214,70,110,0.45)');
+    sparkle(ctx, 885, 790, 12, 'rgba(255,255,255,0.95)');
+
     const s = this.slot;
     ctx.save();
-    archPath(ctx, s.x - 36, s.y - 36, s.w + 72, s.h + 72);
-    ctx.strokeStyle = 'rgba(201,24,74,0.3)';
+    archPath(ctx, s.x - 34, s.y - 34, s.w + 68, s.h + 68, 26);
+    ctx.strokeStyle = 'rgba(194,37,92,0.3)';
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
     ctx.save();
-    shadow(ctx, 'rgba(150,40,80,0.28)', 60, 0, 24);
-    archPath(ctx, s.x - 14, s.y - 14, s.w + 28, s.h + 28);
+    shadow(ctx, 'rgba(150,40,80,0.26)', 50, 0, 20);
+    archPath(ctx, s.x - 16, s.y - 16, s.w + 32, s.h + 32, 22);
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
     ctx.restore();
     ctx.save();
-    archPath(ctx, s.x, s.y, s.w, s.h);
+    archPath(ctx, s.x, s.y, s.w, s.h, 10);
     ctx.clip();
     photoOrPlaceholder(ctx, d, s, this.pal);
     ctx.restore();
-    textLine(ctx, toLine(d.to), W / 2, 84, { family: F.tiro, style: 'italic', size: 46, color: '#9A3558', maxW: 880 });
-    const hf = headFont(d.headline);
-    textLine(ctx, d.headline, W / 2, 805, {
-      family: hf.family,
-      size: 168 * hf.scale,
-      color: '#C2185B',
-      maxW: 900,
-      stroke: '#FFE1E9',
-      strokeW: 24,
+    // ফ্রেমের নিচে ছোট্ট হার্ট ব্যাজ
+    const by = s.y + s.h + 16;
+    ctx.save();
+    shadow(ctx, 'rgba(150,40,80,0.25)', 14, 0, 5);
+    circlePath(ctx, W / 2, by, 30);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.restore();
+    heartPath(ctx, W / 2, by + 1, 30);
+    ctx.fillStyle = '#E2416F';
+    ctx.fill();
+
+    textLine(ctx, toLine(d.to), W / 2, 106, { role: 'serif', style: 'italic', size: 42, color: '#A3385F', maxW: 800 });
+    textLine(ctx, d.headline, W / 2, 836, {
+      role: 'script',
+      size: 140,
+      color: linGrad(ctx, 0, 770, 0, 910, ['#E8487A', '#B0174A']),
+      maxW: 860,
     });
-    const fit = fitText(ctx, d.message, { family: F.tiro, maxW: 840, maxH: 280, max: 44, min: 28, lh: 1.6 });
-    drawText(ctx, fit, { x: W / 2, y: 895, h: 280, color: '#5A2A3B' });
-    if (d.from) textLine(ctx, `— ${d.from}`, W / 2, 1245, { family: F.galada, size: 46, color: '#C2185B', maxW: 800 });
+    textBlock(ctx, d, {
+      top: 912,
+      bottom: 1296,
+      msg: { role: 'serif', size: 40, min: 27, lh: 1.62, color: '#5B2A3C' },
+      sig: { label: { color: '#A3385F' }, name: { color: '#C2255C' } },
+    });
+  },
+};
+
+const night = {
+  id: 'night',
+  name: 'তারার রাত',
+  pal: ['#2B2D6E', '#5B3D8C', '#F6D98B'],
+  slot: { x: 298, y: 212, w: 484, h: 484 },
+  draw(ctx, d) {
+    ctx.fillStyle = linGrad(ctx, 0, 0, 0, H, ['#070B26', '#151947', '#3B2466']);
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    glow(ctx, 540, 450, 520, [90, 70, 190], 0.22);
+    glow(ctx, 980, 980, 460, [190, 80, 160], 0.14);
+    glow(ctx, 100, 1250, 480, [110, 90, 220], 0.18);
+    ctx.restore();
+    // গাঢ় রঙের গ্রেডিয়েন্টে দাগ (banding) না পড়ার জন্য হালকা দানা
+    grain(ctx, 0.07, 'overlay');
+    const r = rng(33);
+    for (let i = 0; i < 230; i++) {
+      const x = r() * W;
+      const y = r() * H;
+      const sz = r() ** 3 * 2.4 + 0.5;
+      ctx.globalAlpha = 0.25 + r() * 0.7;
+      ctx.fillStyle = r() > 0.85 ? '#FFE9B8' : '#FFFFFF';
+      circlePath(ctx, x, y, sz);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const [x, y, s] of [
+      [128, 168, 15],
+      [962, 600, 13],
+      [140, 780, 11],
+      [946, 1080, 14],
+      [96, 1200, 9],
+      [300, 92, 8],
+    ]) {
+      glow(ctx, x, y, s * 3, [255, 240, 200], 0.45);
+      sparkle(ctx, x, y, s, '#FFF6DD');
+    }
+    moon(ctx, 905, 160, 50);
+    frame(ctx, 38, 'rgba(246,217,139,0.45)', 2, 22);
+    frame(ctx, 50, 'rgba(246,217,139,0.18)', 1, 16);
+
+    const s = this.slot;
+    const cx = s.x + s.w / 2;
+    const cy = s.y + s.h / 2;
+    const R = s.w / 2;
+    ctx.save();
+    shadow(ctx, 'rgba(246,210,130,0.55)', 70);
+    circlePath(ctx, cx, cy, R + 12);
+    ctx.fillStyle = '#F3D58C';
+    ctx.fill();
+    ctx.restore();
+    circlePath(ctx, cx, cy, R + 12);
+    ctx.fillStyle = linGrad(ctx, cx - R, cy - R, cx + R, cy + R, ['#FFF1C4', '#E0A84F', '#FCE3A1']);
+    ctx.fill();
+    ctx.save();
+    circlePath(ctx, cx, cy, R);
+    ctx.clip();
+    photoOrPlaceholder(ctx, d, s, this.pal);
+    ctx.restore();
+    ctx.save();
+    circlePath(ctx, cx, cy, R + 38);
+    ctx.strokeStyle = 'rgba(246,217,139,0.5)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([2, 10]);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+    for (const a of [-0.7, 2.5, 0.95]) {
+      sparkle(ctx, cx + (R + 38) * Math.cos(a), cy + (R + 38) * Math.sin(a), a === 0.95 ? 9 : 14, '#F6D98B');
+    }
+
+    textLine(ctx, toLine(d.to), W / 2, 120, { role: 'serif', style: 'italic', size: 42, color: '#D6CEFF', maxW: 680 });
+    textLine(ctx, d.headline, W / 2, 836, {
+      role: 'script',
+      size: 142,
+      color: linGrad(ctx, 0, 770, 0, 900, ['#FFF0C2', '#E2A44C']),
+      maxW: 860,
+      glowColor: 'rgba(246,200,110,0.5)',
+      glowBlur: 30,
+    });
+    textBlock(ctx, d, {
+      top: 912,
+      bottom: 1290,
+      msg: { role: 'serif', size: 40, min: 27, lh: 1.62, color: '#ECE8FF' },
+      sig: { label: { color: '#BDB4F0' }, name: { color: '#F6D98B' } },
+    });
   },
 };
 
@@ -404,7 +581,7 @@ const letter = {
   id: 'letter',
   name: 'পুরনো চিঠি',
   pal: ['#EBDDC0', '#CDB48A', '#FFF8EC'],
-  slot: { x: 300, y: 125, w: 480, h: 480 },
+  slot: { x: 300, y: 128, w: 480, h: 470 },
   draw(ctx, d) {
     ctx.fillStyle = '#F2E6CE';
     ctx.fillRect(0, 0, W, H);
@@ -415,9 +592,9 @@ const letter = {
     ctx.fillRect(0, 0, W, H);
     const r = rng(5);
     ctx.save();
-    ctx.strokeStyle = 'rgba(140,100,60,0.08)';
+    ctx.strokeStyle = 'rgba(140,100,60,0.07)';
     ctx.lineWidth = 1.2;
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 240; i++) {
       const x = r() * W;
       const y = r() * H;
       const a = r() * Math.PI;
@@ -428,22 +605,22 @@ const letter = {
       ctx.stroke();
     }
     ctx.restore();
-    glow(ctx, 920, 170, 170, [180, 130, 70], 0.1);
     glow(ctx, 130, 1180, 210, [180, 130, 70], 0.1);
     grain(ctx, 0.1, 'multiply');
+    postmark(ctx, 940, 160, 74, d.date, 'rgba(139,46,31,0.42)');
 
     // পোলারয়েড
     const s = this.slot;
     const cx = s.x + s.w / 2;
-    const cy = 410;
+    const cy = 400;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(-0.045);
+    ctx.rotate(-0.04);
     ctx.translate(-cx, -cy);
     ctx.save();
-    shadow(ctx, 'rgba(80,50,20,0.32)', 40, 6, 18);
+    shadow(ctx, 'rgba(80,50,20,0.3)', 40, 6, 18);
     ctx.fillStyle = '#FFFDF8';
-    ctx.fillRect(s.x - 30, s.y - 30, s.w + 60, s.h + 150);
+    ctx.fillRect(s.x - 28, s.y - 28, s.w + 56, s.h + 140);
     ctx.restore();
     ctx.save();
     ctx.beginPath();
@@ -454,21 +631,29 @@ const letter = {
     ctx.strokeStyle = 'rgba(0,0,0,0.08)';
     ctx.lineWidth = 2;
     ctx.strokeRect(s.x, s.y, s.w, s.h);
-    textLine(ctx, toLine(d.to), cx, s.y + s.h + 60, { family: F.galada, size: 48, color: '#3E2A1E', maxW: s.w - 10 });
+    textLine(ctx, toLine(d.to), cx, s.y + s.h + 58, { role: 'script', size: 46, color: '#3E2A1E', maxW: s.w - 20 });
     ctx.restore();
-    tape(ctx, cx + 8, s.y - 30, 230, 60, 0.07, 'rgba(222,190,150,0.8)');
+    tape(ctx, cx + 8, s.y - 28, 230, 58, 0.07, 'rgba(222,190,150,0.8)');
 
-    const hf = headFont(d.headline);
     ctx.save();
-    ctx.translate(W / 2, 835);
+    ctx.translate(W / 2, 828);
     ctx.rotate(-0.025);
-    textLine(ctx, d.headline, 0, 0, { family: hf.family, size: 136 * hf.scale, color: '#8B2E1F', maxW: 880 });
+    textLine(ctx, d.headline, 0, 0, { role: 'script', size: 132, color: '#8B2E1F', maxW: 860 });
     ctx.restore();
 
-    const fit = fitText(ctx, d.message, { family: F.tiro, style: 'italic', maxW: 820, maxH: 250, max: 40, min: 27, lh: 1.7 });
-    const ys = drawText(ctx, fit, { x: W / 2, y: 905, h: 250, color: '#3E2A1E' });
+    const { fit, ys } = message(ctx, d, {
+      top: 896,
+      bottom: 1146,
+      role: 'serif',
+      style: 'italic',
+      size: 39,
+      min: 27,
+      lh: 1.72,
+      maxW: 800,
+      color: '#3E2A1E',
+    });
     ctx.save();
-    ctx.strokeStyle = 'rgba(150,110,70,0.28)';
+    ctx.strokeStyle = 'rgba(150,110,70,0.26)';
     ctx.lineWidth = 1.5;
     for (const ly of ys) {
       ctx.beginPath();
@@ -478,108 +663,78 @@ const letter = {
     }
     ctx.restore();
     if (d.from) {
-      textLine(ctx, 'ইতি,', 940, 1200, { family: F.tiro, style: 'italic', size: 36, color: '#6B4A33', align: 'right' });
-      textLine(ctx, d.from, 940, 1262, { family: F.galada, size: 50, color: '#3E2A1E', align: 'right', maxW: 620 });
+      textLine(ctx, signOff(d.message), 944, 1198, { role: 'serif', style: 'italic', size: 34, color: '#6B4A33', align: 'right' });
+      textLine(ctx, d.from, 944, 1256, { role: 'script', size: 54, color: '#3E2A1E', align: 'right', maxW: 600 });
     }
-    waxSeal(ctx, 170, 1228, 66);
+    waxSeal(ctx, 172, 1226, 64);
   },
 };
 
-const night = {
-  id: 'night',
-  name: 'তারার রাত',
-  pal: ['#2A2A6A', '#5B3D8C', '#F6D98B'],
-  slot: { x: 275, y: 200, w: 530, h: 530 },
+const heartT = {
+  id: 'heart',
+  name: 'জোড়া লাগা মন',
+  pal: ['#FFB3C6', '#F06292', '#FFFFFF'],
+  slot: { x: 255, y: 160, w: 570, h: 514 },
   draw(ctx, d) {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#060A23');
-    g.addColorStop(0.5, '#171A4A');
-    g.addColorStop(1, '#3F2667');
+    const g = ctx.createRadialGradient(540, 470, 60, 540, 620, 980);
+    g.addColorStop(0, '#EE5577');
+    g.addColorStop(0.5, '#BE1E48');
+    g.addColorStop(1, '#560A22');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    glow(ctx, 180, 320, 440, [110, 70, 190], 0.35);
-    glow(ctx, 920, 880, 480, [200, 80, 160], 0.25);
-    glow(ctx, 540, 1260, 540, [120, 90, 220], 0.3);
-    ctx.restore();
-    const r = rng(33);
-    for (let i = 0; i < 260; i++) {
+    const r = rng(8);
+    for (let i = 0; i < 40; i++) {
       const x = r() * W;
       const y = r() * H;
-      const sz = r() ** 3 * 2.6 + 0.5;
-      ctx.globalAlpha = 0.25 + r() * 0.75;
-      ctx.fillStyle = r() > 0.85 ? '#FFE9B8' : '#FFFFFF';
-      circlePath(ctx, x, y, sz);
+      const sz = 12 + r() * 24;
+      ctx.globalAlpha = 0.04 + r() * 0.08;
+      heartPath(ctx, x, y, sz);
+      ctx.fillStyle = '#FFFFFF';
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    const tw = [
-      [120, 150, 16],
-      [965, 560, 14],
-      [150, 760, 12],
-      [940, 1090, 15],
-      [90, 1190, 10],
-      [1000, 320, 10],
-      [300, 80, 9],
-      [740, 1300, 10],
-    ];
-    for (const [x, y, s] of tw) {
-      glow(ctx, x, y, s * 3, [255, 240, 200], 0.5);
-      sparkle(ctx, x, y, s, '#FFF6DD');
-    }
-    moon(ctx, 905, 150, 56);
-
+    grain(ctx, 0.05, 'overlay');
     const s = this.slot;
-    const cx = s.x + s.w / 2;
-    const cy = s.y + s.h / 2;
-    const R = s.w / 2;
+    const hcx = s.x + s.w / 2;
     ctx.save();
-    shadow(ctx, 'rgba(246,210,130,0.6)', 70);
-    circlePath(ctx, cx, cy, R + 12);
-    ctx.fillStyle = '#F3D58C';
+    puffyHeartPath(ctx, hcx, s.y - 30, s.w + 60, s.h + 60);
+    ctx.setLineDash([20, 15]);
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    shadow(ctx, 'rgba(60,0,20,0.5)', 50, 0, 20);
+    puffyHeartPath(ctx, hcx, s.y - 13, s.w + 26, s.h + 26);
+    ctx.fillStyle = '#FFF4F6';
     ctx.fill();
     ctx.restore();
-    const ring = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
-    ring.addColorStop(0, '#FFF1C4');
-    ring.addColorStop(0.5, '#E0A84F');
-    ring.addColorStop(1, '#FCE3A1');
-    circlePath(ctx, cx, cy, R + 12);
-    ctx.fillStyle = ring;
-    ctx.fill();
     ctx.save();
-    circlePath(ctx, cx, cy, R);
+    puffyHeartPath(ctx, hcx, s.y, s.w, s.h);
     ctx.clip();
     photoOrPlaceholder(ctx, d, s, this.pal);
     ctx.restore();
-    ctx.save();
-    circlePath(ctx, cx, cy, R + 36);
-    ctx.strokeStyle = 'rgba(246,217,139,0.5)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([2, 10]);
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.restore();
-    for (const a of [-0.75, 2.45, 0.9]) {
-      sparkle(ctx, cx + (R + 36) * Math.cos(a), cy + (R + 36) * Math.sin(a), a === 0.9 ? 9 : 15, '#F6D98B');
-    }
+    bandaid(ctx, hcx + s.w * 0.33, s.y + s.h * 0.1, 200, 66, -0.6);
+    sparkle(ctx, 140, 230, 15, 'rgba(255,255,255,0.85)');
+    sparkle(ctx, 950, 660, 11, 'rgba(255,255,255,0.8)');
+    sparkle(ctx, 112, 690, 8, 'rgba(255,255,255,0.7)');
 
-    textLine(ctx, toLine(d.to), W / 2, 110, { family: F.tiro, style: 'italic', size: 44, color: '#CFC8F5', maxW: 760 });
-    const hf = headFont(d.headline);
-    const hg = ctx.createLinearGradient(0, 785, 0, 905);
-    hg.addColorStop(0, '#FFF0C2');
-    hg.addColorStop(1, '#E2A44C');
-    textLine(ctx, d.headline, W / 2, 845, {
-      family: hf.family,
-      size: 150 * hf.scale,
-      color: hg,
-      maxW: 900,
-      glowColor: 'rgba(246,200,110,0.55)',
-      glowBlur: 30,
+    textLine(ctx, toLine(d.to), W / 2, 88, { role: 'serif', style: 'italic', size: 42, color: '#FFD3DE', maxW: 820 });
+    textLine(ctx, d.headline, W / 2, 838, {
+      role: 'script',
+      size: 142,
+      color: '#FFFFFF',
+      maxW: 880,
+      glowColor: 'rgba(80,0,25,0.45)',
+      glowBlur: 26,
     });
-    const fit = fitText(ctx, d.message, { family: F.tiro, maxW: 840, maxH: 260, max: 42, min: 28, lh: 1.62 });
-    drawText(ctx, fit, { x: W / 2, y: 915, h: 260, color: '#ECE8FF' });
-    if (d.from) textLine(ctx, `— ${d.from}`, W / 2, 1250, { family: F.galada, size: 44, color: '#F6D98B', maxW: 800 });
+    textBlock(ctx, d, {
+      top: 914,
+      bottom: 1294,
+      msg: { role: 'serif', size: 40, min: 27, lh: 1.62, color: '#FFE3EA' },
+      sig: { label: { color: '#FFC2D1' }, name: { color: '#FFFFFF' } },
+    });
   },
 };
 
@@ -587,9 +742,9 @@ const rain = {
   id: 'rain',
   name: 'বৃষ্টিভেজা',
   pal: ['#7C93A6', '#3E5163', '#DCE6EE'],
-  slot: { x: 0, y: 0, w: 1080, h: 880 },
+  slot: { x: 0, y: 0, w: 1080, h: 860 },
   draw(ctx, d) {
-    ctx.fillStyle = '#26333F';
+    ctx.fillStyle = '#232F3B';
     ctx.fillRect(0, 0, W, H);
     const s = this.slot;
     ctx.save();
@@ -597,34 +752,29 @@ const rain = {
     ctx.rect(s.x, s.y, s.w, s.h);
     ctx.clip();
     photoOrPlaceholder(ctx, d, s, this.pal);
-    ctx.fillStyle = 'rgba(60,95,130,0.18)';
+    ctx.fillStyle = 'rgba(60,95,130,0.16)';
     ctx.fillRect(s.x, s.y, s.w, s.h);
     ctx.restore();
-    let g = ctx.createLinearGradient(0, 0, 0, 260);
-    g.addColorStop(0, 'rgba(20,28,36,0.55)');
-    g.addColorStop(1, 'rgba(20,28,36,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, 260);
-    g = ctx.createLinearGradient(0, 500, 0, 882);
-    g.addColorStop(0, 'rgba(38,51,63,0)');
-    g.addColorStop(0.65, 'rgba(38,51,63,0.9)');
-    g.addColorStop(1, '#26333F');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 500, W, 382);
-    g = ctx.createLinearGradient(0, 880, 0, H);
-    g.addColorStop(0, '#26333F');
-    g.addColorStop(1, '#19222B');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 880, W, H - 880);
+    ctx.fillStyle = linGrad(ctx, 0, 0, 0, 280, ['rgba(20,28,36,0.6)', 'rgba(20,28,36,0)']);
+    ctx.fillRect(0, 0, W, 280);
+    ctx.fillStyle = linGrad(ctx, 0, 470, 0, 862, [
+      [0, 'rgba(35,47,59,0)'],
+      [0.6, 'rgba(35,47,59,0.88)'],
+      [1, '#232F3B'],
+    ]);
+    ctx.fillRect(0, 470, W, 392);
+    ctx.fillStyle = linGrad(ctx, 0, 860, 0, H, ['#232F3B', '#171F28']);
+    ctx.fillRect(0, 860, W, H - 860);
 
     const r = rng(77);
     ctx.save();
     ctx.lineCap = 'round';
-    for (let i = 0; i < 170; i++) {
+    for (let i = 0; i < 160; i++) {
       const x = r() * W * 1.1 - 20;
       const y = r() * H;
       const l = 30 + r() * 80;
-      ctx.strokeStyle = `rgba(220,235,250,${0.06 + r() * 0.16})`;
+      const inText = y > 780;
+      ctx.strokeStyle = `rgba(220,235,250,${(inText ? 0.03 : 0.07) + r() * (inText ? 0.06 : 0.15)})`;
       ctx.lineWidth = 1 + r() * 1.6;
       ctx.beginPath();
       ctx.moveTo(x, y);
@@ -632,36 +782,38 @@ const rain = {
       ctx.stroke();
     }
     ctx.restore();
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 40; i++) {
       const x = r() * W;
       let y = r() * H;
-      if (y > 760 && x > 100 && x < 980) y = r() * 700;
-      drop(ctx, x, y, 4 + r() ** 2 * 15);
+      if (y > 700 && x > 80 && x < 1000) y = r() * 660;
+      drop(ctx, x, y, 4 + r() ** 2 * 14);
     }
     grain(ctx, 0.06, 'overlay');
 
-    textLine(ctx, toLine(d.to), 72, 104, {
-      family: F.tiro,
+    textLine(ctx, toLine(d.to), 76, 104, {
+      role: 'serif',
       style: 'italic',
-      size: 46,
-      color: 'rgba(255,255,255,0.95)',
+      size: 44,
+      color: 'rgba(255,255,255,0.96)',
       align: 'left',
-      maxW: 936,
+      maxW: 928,
       glowColor: 'rgba(0,0,0,0.5)',
       glowBlur: 18,
     });
-    const hf = headFont(d.headline);
-    textLine(ctx, d.headline, W / 2, 900, {
-      family: hf.family,
-      size: 172 * hf.scale,
+    textLine(ctx, d.headline, W / 2, 870, {
+      role: 'script',
+      size: 160,
       color: '#FFFFFF',
-      maxW: 920,
+      maxW: 900,
       glowColor: 'rgba(0,0,0,0.4)',
       glowBlur: 30,
     });
-    const fit = fitText(ctx, d.message, { family: F.hind, maxW: 850, maxH: 250, max: 40, min: 27, lh: 1.65 });
-    drawText(ctx, fit, { x: W / 2, y: 975, h: 250, color: '#D9E4EE' });
-    if (d.from) textLine(ctx, `— ${d.from}`, W / 2, 1272, { family: F.tiro, style: 'italic', size: 40, color: '#A7C0D4', maxW: 800 });
+    textBlock(ctx, d, {
+      top: 944,
+      bottom: 1300,
+      msg: { role: 'sans', weight: 400, size: 40, min: 26, lh: 1.6, color: '#D9E4EE', maxW: 840 },
+      sig: { label: { color: '#9FB6C9' }, name: { color: '#EEF4F8', size: 54 } },
+    });
   },
 };
 
@@ -669,7 +821,7 @@ const shiuliT = {
   id: 'shiuli',
   name: 'শিউলি সকাল',
   pal: ['#EAF2E4', '#C6DABD', '#FFFFFF'],
-  slot: { x: 290, y: 210, w: 500, h: 500 },
+  slot: { x: 300, y: 214, w: 480, h: 480 },
   draw(ctx, d) {
     ctx.fillStyle = '#FFF6E8';
     ctx.fillRect(0, 0, W, H);
@@ -708,24 +860,24 @@ const shiuliT = {
     wreath(ctx, cx, cy, R + 26, -1.2, -0.25, 4);
 
     const fallen = [
-      [100, 150, 36, 0.3],
-      [205, 70, 26, 1.2],
-      [980, 1280, 38, 2],
-      [870, 1315, 27, 0.6],
-      [80, 1285, 32, 1.1],
-      [1010, 770, 24, 0.2],
-      [62, 600, 24, 2.4],
-      [975, 990, 22, 1.4],
+      [96, 150, 34, 0.3],
+      [200, 70, 24, 1.2],
+      [985, 1290, 34, 2],
+      [80, 1290, 30, 1.1],
+      [1010, 780, 22, 0.2],
+      [66, 640, 22, 2.4],
       [960, 120, 22, 0.9],
     ];
     fallen.forEach(([x, y, sz, rot], i) => (i % 3 === 2 ? shiuliSide(ctx, x, y, sz, rot) : shiuli(ctx, x, y, sz, rot)));
 
-    textLine(ctx, toLine(d.to), W / 2, 112, { family: F.tiro, style: 'italic', size: 44, color: '#6B4F2A', maxW: 780 });
-    const hf = headFont(d.headline);
-    textLine(ctx, d.headline, W / 2, 845, { family: hf.family, size: 150 * hf.scale, color: '#D9661F', maxW: 900 });
-    const fit = fitText(ctx, d.message, { family: F.tiro, maxW: 840, maxH: 260, max: 41, min: 27, lh: 1.62 });
-    drawText(ctx, fit, { x: W / 2, y: 912, h: 260, color: '#4B3B2A' });
-    if (d.from) textLine(ctx, `— ${d.from}`, W / 2, 1248, { family: F.galada, size: 44, color: '#5E7F62', maxW: 760 });
+    textLine(ctx, toLine(d.to), W / 2, 112, { role: 'serif', style: 'italic', size: 42, color: '#6B4F2A', maxW: 720 });
+    textLine(ctx, d.headline, W / 2, 842, { role: 'script', size: 142, color: '#D9661F', maxW: 860 });
+    textBlock(ctx, d, {
+      top: 912,
+      bottom: 1294,
+      msg: { role: 'serif', size: 40, min: 27, lh: 1.62, color: '#4B3B2A' },
+      sig: { label: { color: '#7C8F6E' }, name: { color: '#4F7A55' } },
+    });
   },
 };
 
@@ -733,15 +885,16 @@ const minimal = {
   id: 'minimal',
   name: 'নীরব কথা',
   pal: ['#DDD6CC', '#B5AA9D', '#F4F0E9'],
-  slot: { x: 70, y: 140, w: 940, h: 630 },
+  slot: { x: 80, y: 146, w: 920, h: 566 },
   draw(ctx, d) {
-    ctx.fillStyle = '#F4F0E9';
+    ctx.fillStyle = '#F5F1EA';
     ctx.fillRect(0, 0, W, H);
     grain(ctx, 0.08, 'multiply');
-    textLine(ctx, 'একান্ত চিঠি', 70, 90, { family: F.hind, weight: 500, size: 26, color: '#857B72', align: 'left' });
-    textLine(ctx, d.date, 1010, 90, { family: F.hind, weight: 500, size: 26, color: '#857B72', align: 'right' });
+    const latin = isLatin(d.message);
+    textLine(ctx, latin ? 'A NOTE FOR YOU' : 'একান্ত চিঠি', 80, 94, { role: 'sans', weight: 600, size: 25, color: '#857B72', align: 'left' });
+    textLine(ctx, d.date, 1000, 94, { role: 'sans', weight: 500, size: 25, color: '#857B72', align: 'right' });
     ctx.fillStyle = '#2A2522';
-    ctx.fillRect(70, 114, 940, 2);
+    ctx.fillRect(80, 120, 920, 2);
     const s = this.slot;
     ctx.save();
     ctx.beginPath();
@@ -749,91 +902,40 @@ const minimal = {
     ctx.clip();
     photoOrPlaceholder(ctx, d, s, this.pal);
     ctx.restore();
-    textLine(ctx, toLine(d.to), 70, 815, { family: F.tiro, style: 'italic', size: 42, color: '#5B524B', align: 'left', maxW: 940 });
-    const hsz = textLine(ctx, d.headline, 62, 950, { family: F.tiro, size: 168, color: '#1F1B18', align: 'left', maxW: 880 });
+    textLine(ctx, toLine(d.to), 80, 770, { role: 'serif', style: 'italic', size: 40, color: '#5B524B', align: 'left', maxW: 920 });
+
+    // বড় শিরোনাম, শেষে লাল দাঁড়ি/ফুলস্টপ
+    const hst = { role: 'display', weight: 700, size: 120 };
+    const hsz = textLine(ctx, d.headline, 76, 876, { ...hst, color: '#1F1B18', align: 'left', maxW: 860 });
     if (!endsWithPunct(d.headline)) {
-      // দাঁড়িটা আলাদা রঙে, অক্ষরের গা ঘেঁষে
-      ctx.font = fontStr(hsz, F.tiro);
-      const hw = Math.min(880, ctx.measureText(d.headline).width);
-      const latin = isLatin(d.headline);
-      ctx.fillStyle = '#C2415B';
-      ctx.textAlign = 'left';
-      ctx.fillText(latin ? '.' : '।', 62 + hw + (latin ? 4 : -hsz * 0.06), 950);
+      const f = fontFor(hst, d.headline);
+      ctx.font = fontStr(f, hsz);
+      const hw = ctx.measureText(d.headline).width;
+      const en = isLatin(d.headline);
+      textLine(ctx, en ? '.' : '।', 76 + hw + (en ? -hsz * 0.03 : -hsz * 0.12), 876, { ...hst, size: hsz, color: '#C2415B', align: 'left' });
     }
     ctx.fillStyle = '#C2415B';
-    ctx.fillRect(72, 1034, 120, 5);
-    const fit = fitText(ctx, d.message, { family: F.tiro, maxW: 940, maxH: 180, max: 37, min: 26, lh: 1.6, balanced: false });
-    drawText(ctx, fit, { x: 70, y: 1060, h: 180, color: '#3A332E', align: 'left', valign: 'top' });
-    if (d.from) textLine(ctx, `— ${d.from}`, 1010, 1288, { family: F.tiro, style: 'italic', size: 38, color: '#1F1B18', align: 'right', maxW: 700 });
-    heartPath(ctx, 84, 1288, 26);
-    ctx.fillStyle = '#C2415B';
-    ctx.fill();
-  },
-};
-
-const heartT = {
-  id: 'heart',
-  name: 'জোড়া লাগা মন',
-  pal: ['#FF9FB2', '#E8486F', '#FFFFFF'],
-  slot: { x: 190, y: 150, w: 700, h: 634 },
-  draw(ctx, d) {
-    const g = ctx.createRadialGradient(540, 470, 60, 540, 620, 950);
-    g.addColorStop(0, '#F2577A');
-    g.addColorStop(0.5, '#C21E4A');
-    g.addColorStop(1, '#5A0A23');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    const r = rng(8);
-    for (let i = 0; i < 48; i++) {
-      const x = r() * W;
-      const y = r() * H;
-      const sz = 12 + r() * 26;
-      ctx.globalAlpha = 0.05 + r() * 0.1;
-      heartPath(ctx, x, y, sz);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    const s = this.slot;
-    const hcx = s.x + s.w / 2;
-    const hcy = s.y + s.h / 2;
-    ctx.save();
-    heartPath(ctx, hcx, hcy + 6, s.w * 1.12);
-    ctx.setLineDash([22, 16]);
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.stroke();
-    ctx.restore();
-    ctx.save();
-    shadow(ctx, 'rgba(60,0,20,0.5)', 50, 0, 20);
-    heartPath(ctx, hcx, hcy, s.w * 1.04);
-    ctx.fillStyle = '#FFF4F6';
-    ctx.fill();
-    ctx.restore();
-    ctx.save();
-    heartPath(ctx, hcx, hcy, s.w);
-    ctx.clip();
-    photoOrPlaceholder(ctx, d, s, this.pal);
-    ctx.restore();
-    bandaid(ctx, 800, 238, 224, 74, -0.62);
-    sparkle(ctx, 130, 220, 16, 'rgba(255,255,255,0.85)');
-    sparkle(ctx, 960, 650, 12, 'rgba(255,255,255,0.8)');
-    sparkle(ctx, 100, 700, 9, 'rgba(255,255,255,0.7)');
-
-    textLine(ctx, toLine(d.to), W / 2, 76, { family: F.tiro, style: 'italic', size: 44, color: '#FFD6DF', maxW: 820 });
-    const hf = headFont(d.headline);
-    textLine(ctx, d.headline, W / 2, 882, {
-      family: hf.family,
-      size: 160 * hf.scale,
-      color: '#FFFFFF',
+    ctx.fillRect(82, 952, 110, 5);
+    message(ctx, d, {
+      top: 984,
+      bottom: 1218,
+      x: 80,
+      align: 'left',
+      valign: 'top',
+      balanced: false,
       maxW: 920,
-      glowColor: 'rgba(80,0,25,0.45)',
-      glowBlur: 26,
+      role: 'serif',
+      size: 36,
+      min: 26,
+      lh: 1.6,
+      color: '#3A332E',
     });
-    const fit = fitText(ctx, d.message, { family: F.tiro, maxW: 840, maxH: 240, max: 41, min: 27, lh: 1.62 });
-    drawText(ctx, fit, { x: W / 2, y: 952, h: 240, color: '#FFE6EC' });
-    if (d.from) textLine(ctx, `— ${d.from}`, W / 2, 1258, { family: F.galada, size: 44, color: '#FFC4D2', maxW: 780 });
+    ctx.fillStyle = 'rgba(42,37,34,0.18)';
+    ctx.fillRect(80, 1232, 920, 1.5);
+    heartPath(ctx, 94, 1282, 26);
+    ctx.fillStyle = '#C2415B';
+    ctx.fill();
+    signature(ctx, d, 1000, 1294, { align: 'right', maxW: 760, label: { size: 30, color: '#6E655E' }, name: { size: 50, color: '#1F1B18' } });
   },
 };
 
@@ -841,32 +943,31 @@ const cloudy = {
   id: 'cloudy',
   name: 'মেঘলা মন',
   pal: ['#D6E4FF', '#F1D9FF', '#FFFFFF'],
-  slot: { x: 300, y: 215, w: 480, h: 480 },
+  slot: { x: 310, y: 214, w: 460, h: 460 },
   draw(ctx, d) {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#CFE6FF');
-    g.addColorStop(0.55, '#E6DCFF');
-    g.addColorStop(1, '#FFE1EF');
-    ctx.fillStyle = g;
+    ctx.fillStyle = linGrad(ctx, 0, 0, 0, H, [
+      [0, '#CFE6FF'],
+      [0.55, '#E6DCFF'],
+      [1, '#FFE1EF'],
+    ]);
     ctx.fillRect(0, 0, W, H);
     glow(ctx, 860, 120, 300, [255, 255, 255], 0.6);
     glow(ctx, 200, 1150, 360, [255, 255, 255], 0.45);
     const colors = ['#FFB3C1', '#FFD6A5', '#FDFFB6', '#CAFFBF', '#A0E7FF', '#C9B6FF'];
     ctx.save();
-    ctx.globalAlpha = 0.9;
-    ctx.lineCap = 'butt';
+    ctx.globalAlpha = 0.85;
     colors.forEach((c, i) => {
       ctx.beginPath();
-      ctx.arc(540, 800, 470 - i * 24, Math.PI, Math.PI * 2);
+      ctx.arc(540, 790, 470 - i * 24, Math.PI, Math.PI * 2);
       ctx.strokeStyle = c;
       ctx.lineWidth = 24;
       ctx.stroke();
     });
     ctx.restore();
     for (const [x, y, sz] of [
-      [150, 150, 62],
-      [945, 250, 48],
-      [880, 1180, 40],
+      [150, 150, 60],
+      [945, 250, 46],
+      [900, 1190, 38],
     ]) {
       ctx.save();
       shadow(ctx, 'rgba(110,90,200,0.15)', 18, 0, 6);
@@ -880,7 +981,7 @@ const cloudy = {
     const cy = s.y + s.h / 2;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(0.035);
+    ctx.rotate(0.03);
     ctx.translate(-cx, -cy);
     ctx.save();
     shadow(ctx, 'rgba(110,90,200,0.3)', 40, 0, 16);
@@ -894,15 +995,15 @@ const cloudy = {
     photoOrPlaceholder(ctx, d, s, this.pal);
     ctx.restore();
     ctx.restore();
-    cuteCloud(ctx, 150, 790, 118, true);
-    cuteCloud(ctx, 930, 790, 118, false);
+    cuteCloud(ctx, 138, 790, 104, true);
+    cuteCloud(ctx, 942, 790, 104, false);
     floatHearts(
       ctx,
       [
-        [205, 470, 20],
-        [880, 470, 16],
-        [990, 640, 12],
-        [80, 980, 14],
+        [205, 470, 18],
+        [880, 470, 15],
+        [990, 640, 11],
+        [80, 980, 13],
       ],
       4,
       'rgba(255,92,138,0.55)',
@@ -912,20 +1013,27 @@ const cloudy = {
     sparkle(ctx, 840, 160, 10, '#FF8FB1');
     sparkle(ctx, 1000, 1000, 11, '#9C8CFF');
 
-    textLine(ctx, toLine(d.to), W / 2, 100, { family: F.atma, weight: 600, size: 44, color: '#6A5ACD', maxW: 640 });
-    const latin = isLatin(d.headline);
-    textLine(ctx, d.headline, W / 2, 890, {
-      family: latin ? F.vibes : F.atma,
-      weight: latin ? 400 : 700,
-      size: latin ? 150 : 128,
+    textLine(ctx, toLine(d.to), W / 2, 104, { role: 'round', weight: 600, size: 42, color: '#6A5ACD', maxW: 640 });
+    textLine(ctx, d.headline, W / 2, 868, {
+      role: 'round',
+      weight: 800,
+      size: 112,
       color: '#FF5C8A',
-      maxW: 600,
+      maxW: 540,
       stroke: '#FFFFFF',
       strokeW: 18,
     });
-    const fit = fitText(ctx, d.message, { family: F.atma, weight: 500, maxW: 820, maxH: 230, max: 38, min: 26, lh: 1.6 });
-    drawText(ctx, fit, { x: W / 2, y: 960, h: 230, color: '#54467F' });
-    if (d.from) textLine(ctx, `— ${d.from}`, W / 2, 1250, { family: F.atma, weight: 600, size: 40, color: '#8E7CFF', maxW: 700 });
+    textBlock(ctx, d, {
+      top: 940,
+      bottom: 1296,
+      gap: 36,
+      sigH: 50,
+      msg: { role: 'round', weight: 500, size: 37, min: 25, lh: 1.55, color: '#54467F', maxW: 820 },
+      sig: {
+        label: { role: 'round', style: 'normal', weight: 500, size: 32, color: '#8E7CFF' },
+        name: { role: 'round', weight: 700, size: 44, color: '#FF5C8A' },
+      },
+    });
   },
 };
 

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ডিজাইন গ্যালারি</title>
+    <style>
+      body { margin: 0; padding: 16px; background: #2a2a2a; color: #eee; font: 14px system-ui, sans-serif; }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+      figure { margin: 0; }
+      canvas { width: 100%; height: auto; display: block; border-radius: 8px; }
+      figcaption { padding: 6px 2px; opacity: 0.8; }
+      button, select { font: inherit; padding: 6px 10px; }
+    </style>
+  </head>
+  <body>
+    <!-- শুধু লোকাল dev এ: সব ডিজাইন একসাথে দেখার জন্য (npm run dev → /tools/gallery.html) -->
+    <div class="bar">
+      <select id="photo">
+        <option value="person">ছবি: মানুষ</option>
+        <option value="wide">ছবি: চওড়া</option>
+        <option value="none">ছবি ছাড়া</option>
+      </select>
+      <select id="text">
+        <option value="bn">বাংলা</option>
+        <option value="en">English</option>
+        <option value="long">লম্বা লেখা</option>
+      </select>
+    </div>
+    <div class="grid" id="grid"></div>
+    <script type="module">
+      import { renderCard, loadFonts } from '/src/card/render.js';
+      import { TEMPLATES } from '/src/card/templates.js';
+      import { bnDate } from '/src/content.js';
+
+      function fakePhoto(wide) {
+        const c = document.createElement('canvas');
+        c.width = wide ? 1600 : 1000;
+        c.height = wide ? 1000 : 1300;
+        const g = c.getContext('2d');
+        const bg = g.createLinearGradient(0, 0, 0, c.height);
+        bg.addColorStop(0, '#9fb7c9');
+        bg.addColorStop(1, '#d9c7b0');
+        g.fillStyle = bg;
+        g.fillRect(0, 0, c.width, c.height);
+        g.fillStyle = 'rgba(255,255,255,0.35)';
+        for (let i = 0; i < 6; i++) g.fillRect(i * c.width * 0.18, c.height * 0.1, c.width * 0.1, c.height * 0.5);
+        const cx = c.width / 2;
+        const s = c.height / 1300;
+        g.fillStyle = '#f2f2f2';
+        g.beginPath();
+        g.ellipse(cx, c.height, 420 * s, 520 * s, 0, Math.PI, 0);
+        g.fill();
+        g.fillStyle = '#7fa3b5';
+        g.beginPath();
+        g.ellipse(cx, c.height, 200 * s, 470 * s, 0, Math.PI, 0);
+        g.fill();
+        g.fillStyle = '#d9a17f';
+        g.fillRect(cx - 70 * s, 560 * s, 140 * s, 200 * s);
+        g.fillStyle = '#3a2418';
+        g.beginPath();
+        g.ellipse(cx, 430 * s, 230 * s, 260 * s, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#e3ae8c';
+        g.beginPath();
+        g.ellipse(cx, 470 * s, 160 * s, 200 * s, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#2b1a12';
+        g.beginPath();
+        g.arc(cx - 55 * s, 450 * s, 12 * s, 0, 7);
+        g.arc(cx + 55 * s, 450 * s, 12 * s, 0, 7);
+        g.fill();
+        g.strokeStyle = '#a0523d';
+        g.lineWidth = 8 * s;
+        g.beginPath();
+        g.arc(cx, 520 * s, 50 * s, 0.2 * Math.PI, 0.8 * Math.PI);
+        g.stroke();
+        return c;
+      }
+
+      const TEXTS = {
+        bn: { to: 'তুমি', headline: 'স্যরি', message: 'জানি, কথাগুলো তোমাকে কষ্ট দিয়েছে। ফিরিয়ে নিতে পারব না, কিন্তু কথা দিচ্ছি, আর কখনো এমন হবে না।', from: 'তোমার আমি' },
+        en: { to: 'Pushpita', headline: 'Sorry', message: 'I know my words hurt you. I can not take them back, but I promise it will never happen again.', from: 'Bhaiya' },
+        long: {
+          to: 'আমার সবচেয়ে প্রিয় মানুষটা',
+          headline: 'মাফ করে দাও',
+          message:
+            'তোমার কথা না শুনে ভুল করেছি। তুমি রাগ করে থাকলে পুরো ঘরটাই ফাঁকা লাগে। ক্ষমা করে দিও। বড় হয়েছি ঠিকই, কিন্তু তোমার কাছে আজও ছোটই থাকতে চাই। রাগ কোরো না, প্লিজ। তোমার একটু হাসিই আমার সবচেয়ে বড় দোয়া। ভুল হয়ে গেছে।',
+          from: 'তোমার আদরের ছোট ভাই অপু',
+        },
+      };
+
+      const photos = { person: fakePhoto(false), wide: fakePhoto(true), none: null };
+
+      async function draw() {
+        await loadFonts();
+        const grid = document.getElementById('grid');
+        grid.innerHTML = '';
+        const t = TEXTS[document.getElementById('text').value];
+        const data = { photo: photos[document.getElementById('photo').value], crop: { zoom: 1, fx: 0.5, fy: 0.42 }, date: bnDate(), ...t };
+        for (const tpl of TEMPLATES) {
+          const f = document.createElement('figure');
+          const c = renderCard(document.createElement('canvas'), tpl, data, 720);
+          const cap = document.createElement('figcaption');
+          cap.textContent = `${tpl.id} · ${tpl.name}`;
+          f.append(c, cap);
+          grid.append(f);
+        }
+      }
+      document.getElementById('photo').onchange = draw;
+      document.getElementById('text').onchange = draw;
+
+      // সব কার্ড এক ছবিতে জুড়ে public/ এ সেভ (শুধু dev এ রিভিউয়ের জন্য)
+      async function shot(name = 'zz-gallery.png', cols = 4, cw = 540) {
+        const cs = [...document.querySelectorAll('#grid canvas')];
+        const ch = (cw * 1350) / 1080;
+        const rows = Math.ceil(cs.length / cols);
+        const out = document.createElement('canvas');
+        out.width = cols * cw + (cols + 1) * 12;
+        out.height = rows * ch + (rows + 1) * 12;
+        const g = out.getContext('2d');
+        g.fillStyle = '#333';
+        g.fillRect(0, 0, out.width, out.height);
+        cs.forEach((c, i) => g.drawImage(c, 12 + (i % cols) * (cw + 12), 12 + Math.floor(i / cols) * (ch + 12), cw, ch));
+        const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
+        return (await fetch(`/__save?name=${name}`, { method: 'POST', body: blob })).status;
+      }
+      window.shot = shot;
+      window.draw = draw;
+      draw();
+    </script>
+  </body>
+</html>

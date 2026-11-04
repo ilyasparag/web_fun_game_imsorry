@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "স্যরি — যাকে স্যরি বলতে চাও, তার ছবি আর মনের কথা দিয়ে সুন্দর একটা কার্ড বানাও",
+  "description": "স্যরি: যাকে স্যরি বলতে চাও, তার ছবি আর মনের কথা দিয়ে সুন্দর একটা কার্ড বানাও",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -11,5 +11,14 @@
   },
   "devDependencies": {
     "vite": "^8.3.5"
+  },
+  "dependencies": {
+    "@fontsource-variable/anek-bangla": "^5.3.0",
+    "@fontsource-variable/baloo-da-2": "^5.3.0",
+    "@fontsource-variable/noto-serif-bengali": "^5.3.0",
+    "@fontsource-variable/playfair-display": "^5.3.0",
+    "@fontsource/galada": "^5.3.0",
+    "@fontsource/great-vibes": "^5.3.0",
+    "@fontsource/tiro-bangla": "^5.3.0"
   }
 }

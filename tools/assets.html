@@ -3,12 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <title>অ্যাসেট জেনারেটর</title>
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Atma:wght@500;600;700&family=Galada&family=Great+Vibes&family=Hind+Siliguri:wght@400;500;600;700&family=Tiro+Bangla:ital@0;1&display=swap"
-    />
     <style>
-      body { margin: 0; padding: 16px; background: #333; color: #fff; font-family: 'Hind Siliguri', sans-serif; }
+      body { margin: 0; padding: 16px; background: #333; color: #fff; font-family: 'Anek Bangla', sans-serif; }
       canvas { display: block; max-width: 100%; margin: 0 0 12px; }
     </style>
   </head>
@@ -25,7 +21,6 @@
       import { bnDate } from '/src/content.js';
 
       await loadFonts();
-      await document.fonts.load('400 120px "Galada"', 'স্যরি');
 
       const sample = {
         photo: null,
@@ -95,7 +90,7 @@
         ctx.fillText('যে কথাটা মুখে বলা হয়নি,', 86, 405);
         ctx.fillText('সেটা বলো একটা কার্ডে।', 86, 462);
         // পিল
-        ctx.font = '600 26px "Hind Siliguri"';
+        ctx.font = '600 27px "Anek Bangla"';
         const pill = 'ছবি দাও · মনের কথা লেখো · শেয়ার করো';
         const pw = ctx.measureText(pill).width + 44;
         roundRectPath(ctx, 84, 520, pw, 54, 27);

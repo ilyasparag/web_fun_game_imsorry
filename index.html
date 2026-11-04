@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#FFF1F0" />
-    <title>স্যরি — মনের কথা বলো একটা কার্ডে</title>
+    <meta name="theme-color" content="#FFF0F2" />
+    <title>স্যরি · মনের কথা বলো একটা কার্ডে</title>
     <meta
       name="description"
-      content="যাকে স্যরি বলতে চাও, তার ছবি আর তোমার মনের কথা দিয়ে বানাও সুন্দর একটা স্যরি কার্ড। এক মিনিটেই ডাউনলোড করো, Facebook এ শেয়ার করো — সম্পূর্ণ ফ্রি।"
+      content="যাকে স্যরি বলতে চাও, তার ছবি আর তোমার মনের কথা দিয়ে বানাও সুন্দর একটা স্যরি কার্ড। এক মিনিটেই ডাউনলোড করো, Facebook-এ শেয়ার করো। সম্পূর্ণ ফ্রি।"
     />
     <link rel="canonical" href="__SITE_URL__/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="bn_BD" />
     <meta property="og:site_name" content="স্যরি" />
-    <meta property="og:title" content="স্যরি — মনের কথা বলো একটা কার্ডে" />
+    <meta property="og:title" content="স্যরি · মনের কথা বলো একটা কার্ডে" />
     <meta
       property="og:description"
       content="যাকে স্যরি বলতে চাও, তার ছবি আর তোমার মনের কথা দিয়ে বানাও সুন্দর একটা স্যরি কার্ড। সম্পূর্ণ ফ্রি।"
@@ -26,12 +26,6 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Atma:wght@500;600;700&family=Galada&family=Great+Vibes&family=Hind+Siliguri:wght@400;500;600;700&family=Tiro+Bangla:ital@0;1&display=swap"
-    />
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -47,6 +41,7 @@
         <symbol id="i-sparkle" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c.4 4.6 2.7 7.4 8 8-5.3.6-7.6 3.4-8 8-.4-4.6-2.7-7.4-8-8 5.3-.6 7.6-3.4 8-8zM19 15c.2 2 1.1 3.1 3 3.4-1.9.3-2.8 1.4-3 3.6-.2-2.2-1.1-3.3-3-3.6 1.9-.3 2.8-1.4 3-3.4z"/></symbol>
         <symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></symbol>
         <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-minus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M5 12h14"/></symbol>
         <symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
         <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
         <symbol id="i-hand" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></symbol>
@@ -70,9 +65,10 @@
           <canvas class="hc hc-r"></canvas>
           <canvas class="hc hc-c"></canvas>
         </div>
+        <span class="badge"><svg class="ic"><use href="#i-sparkle" /></svg>এক মিনিটেই তৈরি, সম্পূর্ণ ফ্রি</span>
         <h1 class="logo">স্যরি</h1>
         <p class="tagline">যে কথাটা মুখে বলা হয়নি,<br />সেটা বলো একটা কার্ডে।</p>
-        <button class="btn btn-primary btn-lg" type="button" data-start>
+        <button class="btn btn-primary btn-lg btn-cta" type="button" data-start>
           <svg class="ic"><use href="#i-heart" /></svg>
           কার্ড বানাও
         </button>
@@ -83,8 +79,7 @@
         </ol>
       </div>
       <footer class="home-foot">
-        <svg class="ic"><use href="#i-lock" /></svg>
-        ছবি কোথাও আপলোড হয় না — সব হয় তোমার ফোনেই। সম্পূর্ণ ফ্রি।
+        <span class="foot-pill"><svg class="ic"><use href="#i-lock" /></svg>ছবি কোথাও আপলোড হয় না, সব তোমার ফোনেই তৈরি হয়</span>
       </footer>
     </section>
 
@@ -130,25 +125,29 @@
               <div class="photo-tools" id="photoTools" hidden>
                 <div class="row">
                   <label class="btn btn-soft" for="fileInput"><svg class="ic"><use href="#i-camera" /></svg>ছবি বদলাও</label>
-                  <button class="btn btn-soft" type="button" id="removePhoto"><svg class="ic"><use href="#i-trash" /></svg>সরাও</button>
+                  <button class="btn btn-soft btn-quiet" type="button" id="removePhoto"><svg class="ic"><use href="#i-trash" /></svg>সরাও</button>
                 </div>
                 <div class="field">
                   <div class="label-row"><span class="label">জুম</span><span class="hint">কার্ডের উপর টেনে ছবি সরাতে পারো</span></div>
-                  <input type="range" id="zoom" min="1" max="3" step="0.01" value="1" aria-label="জুম" />
+                  <div class="zoom-row">
+                    <button class="zoom-btn" type="button" data-zoom="-1" aria-label="ছোট করো"><svg class="ic"><use href="#i-minus" /></svg></button>
+                    <input type="range" id="zoom" min="1" max="3" step="0.01" value="1" aria-label="জুম" />
+                    <button class="zoom-btn" type="button" data-zoom="1" aria-label="বড় করো"><svg class="ic"><use href="#i-plus" /></svg></button>
+                  </div>
                 </div>
                 <div class="field">
                   <span class="label">ছবির রং</span>
                   <div class="filters" id="filters"></div>
                 </div>
               </div>
-              <p class="note" id="noPhotoNote">ছবি না দিলেও চলবে — কার্ডে তখন একটা সুন্দর হার্ট থাকবে।</p>
+              <p class="note" id="noPhotoNote">ছবি না দিলেও চলবে, তখন কার্ডে একটা সুন্দর হার্ট থাকবে।</p>
             </div>
 
             <!-- ধাপ ২: কথা -->
             <div class="panel" data-step="2" hidden>
               <div class="field">
                 <label class="label" for="toInput">কাকে বলছ?</label>
-                <input type="text" id="toInput" maxlength="28" placeholder="যেমন: মা, আপু, প্রিয় তুমি" autocomplete="off" />
+                <input type="text" id="toInput" maxlength="28" placeholder="যেমন: মা, আপু, Pushpita" autocomplete="off" />
                 <div class="chips" id="toChips"></div>
               </div>
               <div class="field">
@@ -215,7 +214,7 @@
             <button class="btn btn-dark btn-lg" type="button" id="downloadBtn">
               <svg class="ic"><use href="#i-download" /></svg><span class="lbl">ছবি ডাউনলোড করো</span>
             </button>
-            <button class="btn btn-soft" type="button" id="shareBtn" hidden>
+            <button class="btn btn-soft btn-lg" type="button" id="shareBtn" hidden>
               <svg class="ic"><use href="#i-share" /></svg>Messenger / WhatsApp-এ পাঠাও
             </button>
           </div>
@@ -255,7 +254,7 @@
         <p class="sheet-p">নিচের ছবির উপর <b>আঙুল চেপে ধরে রাখো</b>, তারপর <b>“Download image”</b> বা <b>“Save image”</b> চাপো।</p>
         <img class="save-img" id="saveImg" alt="তোমার স্যরি কার্ড" />
         <p class="sheet-p small" id="saveHelp">
-          না হলে Chrome বা Safari-তে খুলে আবার কার্ডটা বানাও — সেখানে এক চাপেই ডাউনলোড আর শেয়ার হয়।
+          না হলে Chrome বা Safari-তে খুলে আবার কার্ডটা বানাও। সেখানে এক চাপেই ডাউনলোড আর শেয়ার হয়।
         </p>
         <div class="sheet-actions">
           <a class="btn btn-dark btn-block" id="openChrome" href="#" hidden>Chrome-এ খোলো <svg class="ic"><use href="#i-external" /></svg></a>

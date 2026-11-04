@@ -7,26 +7,29 @@
 - ৮টা আলাদা ডিজাইন: গোলাপি আবেশ, তারার রাত, পুরনো চিঠি, জোড়া লাগা মন, বৃষ্টিভেজা, শিউলি সকাল, নীরব কথা, মেঘলা মন
 - ছবি টেনে সরানো, দুই আঙুলে জুম, ৬টা রঙের ফিল্টার
 - কাকে বলছ বুঝে লেখার পরামর্শ (মা-বাবা, ভাই-বোন, বন্ধু, প্রিয় মানুষ)
-- কার্ডের মাপ 1440×1800 (4:5) — Facebook আর Instagram ফিডের জন্য ঠিক মাপ
-- **ছবি কোথাও আপলোড হয় না** — সবকিছু ব্যবহারকারীর ব্রাউজারেই তৈরি হয়
-- কোনো সার্ভার, ডাটাবেস বা পেইড সার্ভিস লাগে না — সব ফ্রি
+- বাংলা আর English দুই ভাষার জন্য আলাদা ফন্ট জোড়া: নাম বা লেখা English হলে কার্ডে নিজে থেকেই English ফন্ট বসে
+- কার্ডের মাপ 1440×1800 (4:5), Facebook আর Instagram ফিডের জন্য ঠিক মাপ
+- **ছবি কোথাও আপলোড হয় না**, সবকিছু ব্যবহারকারীর ব্রাউজারেই তৈরি হয়
+- কোনো সার্ভার, ডাটাবেস বা পেইড সার্ভিস লাগে না, সব ফ্রি
 
 ## যা দিয়ে বানানো (সবই ফ্রি)
 
 - [Vite](https://vite.dev) + সাধারণ JavaScript (কোনো ফ্রেমওয়ার্ক নেই)
 - কার্ড আঁকা হয় HTML Canvas দিয়ে
-- ফন্ট: Google Fonts — Galada, Tiro Bangla, Hind Siliguri, Atma, Great Vibes (সব ওপেন সোর্স)
+- ফন্ট ([Fontsource](https://fontsource.org) থেকে, অ্যাপের সাথেই থাকে, সব OFL লাইসেন্সের):
+  - বাংলা: Anek Bangla (UI), Tiro Bangla, Galada, Noto Serif Bengali, Baloo Da 2
+  - English: Playfair Display, Great Vibes
 - হোস্টিং: Vercel-এর ফ্রি Hobby প্ল্যান
 
 ## Vercel-এ deploy
 
 1. [vercel.com](https://vercel.com) এ GitHub দিয়ে লগইন করো (ফ্রি)
 2. **Add New → Project** চেপে এই রিপোটা **Import** করো
-3. Framework হিসেবে **Vite** নিজে থেকেই ধরবে — কিছু বদলাতে হবে না
+3. Framework হিসেবে **Vite** নিজে থেকেই ধরবে, কিছু বদলাতে হবে না
 4. **Deploy** চাপো। এক মিনিটের মধ্যে লিংক পেয়ে যাবে
 
 নিজের ডোমেইন লাগালে Vercel-এর **Settings → Environment Variables** এ `SITE_URL` দিয়ে দাও
-(যেমন `https://sorry.example.com`), তারপর আবার deploy করো — Facebook-এ লিংক শেয়ার করলে প্রিভিউ ছবি ঠিক আসবে।
+(যেমন `https://sorry.example.com`), তারপর আবার deploy করো। তাহলে Facebook-এ লিংক শেয়ার করলে প্রিভিউ ছবি ঠিক আসবে।
 না দিলে Vercel-এর নিজের ডোমেইন ব্যবহার হবে।
 
 ## নিজের কম্পিউটারে চালাতে
@@ -44,18 +47,24 @@ npm run dev
 index.html            পুরো অ্যাপের HTML
 src/main.js           এডিটর, ধাপ, ছবি টানা, শেয়ার-ডাউনলোড
 src/style.css         ডিজাইন
-src/card/render.js    কার্ড আঁকার টুল (লেখা আঁটানো, আকার, ছবি)
+src/fonts.js          সব ফন্ট রেজিস্টার আর লোড করা
+src/card/render.js    কার্ড আঁকার টুল (লেখা আঁটানো, ফন্ট জোড়া, আকার, ছবি)
 src/card/templates.js ৮টা কার্ড ডিজাইন
 src/photo.js          ছবি লোড আর ফিল্টার
 src/content.js        লেখার পরামর্শ, শিরোনাম, বাংলা তারিখ
 src/share.js          ডাউনলোড, শেয়ার, Facebook ইন-অ্যাপ ব্রাউজার চেনা
+tools/gallery.html    সব ডিজাইন একসাথে দেখার পাতা (শুধু dev এ)
 tools/assets.html     og.png আর আইকন নতুন করে বানানোর টুল (শুধু dev এ)
 ```
 
 ### নতুন ডিজাইন যোগ করতে
 
-`src/card/templates.js` এ একটা নতুন অবজেক্ট লেখো — `id`, `name`, `pal` (ছবি না থাকলে রং), `slot` (ছবির জায়গা)
-আর `draw(ctx, d)` ফাংশন — তারপর `TEMPLATES` লিস্টে যোগ করে দাও। সব মাপ 1080×1350 ধরে লেখা।
+`src/card/templates.js` এ একটা নতুন অবজেক্ট লেখো: `id`, `name`, `pal` (ছবি না থাকলে রং), `slot` (ছবির জায়গা)
+আর `draw(ctx, d)` ফাংশন। তারপর `TEMPLATES` লিস্টে যোগ করে দাও। সব মাপ 1080×1350 ধরে লেখা।
+
+লেখা আঁকতে সবসময় `textLine`, `fitText`/`drawText` বা `textRuns` ব্যবহার করো, সরাসরি `ctx.fillText` না।
+iPhone/Safari তে বাংলা লেখায় `textAlign = 'center'` ভুল জায়গায় আঁকে, এই ফাংশনগুলো সেটা সামলে নেয়।
+ফন্ট বেছে নিতে `role` দাও (`script`, `serif`, `display`, `sans`, `round`), বাংলা না English সেটা নিজেই বুঝে নেবে।
 
 ## Facebook শেয়ার কীভাবে কাজ করে
 

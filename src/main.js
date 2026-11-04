@@ -1,6 +1,7 @@
 import './style.css';
 import { TEMPLATES, getTemplate } from './card/templates.js';
-import { renderCard, loadFonts, W as CARD_W } from './card/render.js';
+import { renderCard, W as CARD_W } from './card/render.js';
+import { loadFonts, loadUiFonts } from './fonts.js';
 import { loadPhoto, applyFilter, makeThumb, FILTERS } from './photo.js';
 import { HEADLINES, RECIPIENTS, DEFAULT_MESSAGE, nextSuggestion, toBn, bnDate } from './content.js';
 import {
@@ -258,6 +259,14 @@ zoomEl.addEventListener('input', () => {
   drawPreview();
 });
 
+$$('[data-zoom]').forEach((b) =>
+  b.addEventListener('click', () => {
+    if (!state.photo) return;
+    setZoom(state.crop.zoom + Number(b.dataset.zoom) * 0.2);
+    drawPreview();
+  })
+);
+
 /* ---------- ছবি আপলোড ---------- */
 
 const fileInput = $('#fileInput');
@@ -265,7 +274,7 @@ const fileInput = $('#fileInput');
 async function handleFile(file) {
   if (!file) return;
   if (file.type && !file.type.startsWith('image/')) {
-    toast('এটা ছবি মনে হচ্ছে না — একটা ছবি বেছে নাও');
+    toast('এটা ছবি মনে হচ্ছে না। একটা ছবি বেছে নাও।');
     return;
   }
   try {
@@ -335,7 +344,9 @@ function buildFilters() {
     const view = document.createElement('canvas');
     view.width = view.height = 120;
     view.getContext('2d').drawImage(c, 0, 0);
-    b.append(view, document.createTextNode(f.name));
+    const name = document.createElement('span');
+    name.textContent = f.name;
+    b.append(view, name);
     b.addEventListener('click', () => selectFilter(f.id));
     wrap.append(b);
   }
@@ -440,7 +451,10 @@ function buildDesigns() {
     c.height = 300;
     const name = document.createElement('span');
     name.textContent = t.name;
-    b.append(c, name);
+    const tick = document.createElement('span');
+    tick.className = 'tick';
+    tick.innerHTML = '<svg class="ic"><use href="#i-check"/></svg>';
+    b.append(c, name, tick);
     b.addEventListener('click', () => selectTemplate(t.id));
     grid.append(b);
   }
@@ -522,7 +536,7 @@ async function createCard() {
     setTimeout(celebrate, 350);
   } catch (err) {
     console.error(err);
-    toast('কার্ড তৈরি করতে সমস্যা হলো — আবার চেষ্টা করো');
+    toast('কার্ড তৈরি করতে সমস্যা হলো, আবার চেষ্টা করো');
   } finally {
     nextBtn.disabled = false;
     nextBtn.classList.remove('loading');
@@ -575,8 +589,8 @@ async function openSaveSheet() {
   oc.hidden = !isAndroid();
   oc.href = chromeIntentUrl();
   $('#saveHelp').textContent = isIOS()
-    ? 'না হলে উপরে ডানের ••• চেপে “Open in Safari” বেছে নাও, তারপর আবার কার্ডটা বানাও — সেখানে এক চাপেই সেভ আর শেয়ার হয়।'
-    : 'না হলে Chrome-এ খুলে আবার কার্ডটা বানাও — সেখানে এক চাপেই ডাউনলোড আর শেয়ার হয়।';
+    ? 'না হলে উপরে ডানের ••• চেপে “Open in Safari” বেছে নাও, তারপর আবার কার্ডটা বানাও। সেখানে এক চাপেই সেভ আর শেয়ার হয়।'
+    : 'না হলে Chrome-এ খুলে আবার কার্ডটা বানাও। সেখানে এক চাপেই ডাউনলোড আর শেয়ার হয়।';
   $('#saveSheet').showModal();
 }
 
@@ -603,7 +617,7 @@ $('#downloadBtn').addEventListener('click', async () => {
 $('#shareBtn').addEventListener('click', async () => {
   if (state.file && !(await shareFile())) {
     downloadBlob(state.blob, state.file.name);
-    toast('কার্ডটা ডাউনলোড হয়েছে — এবার যেকোনো অ্যাপে পাঠাও');
+    toast('কার্ডটা ডাউনলোড হয়েছে। এবার যেকোনো অ্যাপে পাঠাও।');
   }
 });
 
@@ -644,11 +658,17 @@ $('#newCard').addEventListener('click', () => {
     from: '',
   });
   for (const [k, el] of Object.entries(inputs)) el.value = state[k];
+  // পুরনো কার্ডটা আর দেখানোর দরকার নেই; back চাপলে যেন আগের ফলাফলে ফিরে না যায়
+  if (state.blobUrl) URL.revokeObjectURL(state.blobUrl);
+  state.blob = state.file = null;
+  state.blobUrl = '';
   updateCount();
   syncChips();
   updatePhotoUI();
+  syncZoomUI();
   saveDraft();
-  show('editor');
+  if (history.state?.screen === 'result') history.back();
+  else show('editor');
   goStep(1);
 });
 
@@ -721,13 +741,22 @@ function init() {
 
   history.replaceState({ screen: 'home' }, '', location.pathname + location.search);
 
-  loadFonts().then(() => {
-    renderHeroCards();
-    drawPreview();
-  });
+  // আগে UI-র ফন্ট, তারপর কার্ডের সব ফন্ট। ফন্ট দেরিতে এলেও কার্ডগুলো আবার আঁকা হয়।
+  loadUiFonts()
+    .then(() => loadFonts())
+    .then(() => {
+      renderHeroCards();
+      drawPreview();
+      if (state.step === 3) drawThumbs(0);
+    });
+  let fontTimer;
   document.fonts?.addEventListener?.('loadingdone', () => {
-    drawPreview();
-    if (state.step === 3) drawThumbs();
+    clearTimeout(fontTimer);
+    fontTimer = setTimeout(() => {
+      if ($('#home').classList.contains('active')) renderHeroCards();
+      drawPreview();
+      if (state.step === 3) drawThumbs(0);
+    }, 60);
   });
 }
 

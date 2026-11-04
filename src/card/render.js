@@ -1,37 +1,8 @@
-// কার্ড আঁকার সব সাধারণ টুল — সব মাপ 1080×1350 (4:5) কার্ড-স্পেসে
+// কার্ড আঁকার সব সাধারণ টুল। সব মাপ 1080×1350 (4:5) কার্ড-স্পেসে।
+export { loadFonts } from '../fonts.js';
+
 export const W = 1080;
 export const H = 1350;
-
-export const F = {
-  galada: '"Galada", "Hind Siliguri", cursive',
-  tiro: '"Tiro Bangla", "Hind Siliguri", serif',
-  hind: '"Hind Siliguri", system-ui, sans-serif',
-  atma: '"Atma", "Hind Siliguri", cursive',
-  vibes: '"Great Vibes", "Tiro Bangla", cursive',
-};
-
-const FONT_SPECS = [
-  '400 40px "Galada"',
-  '400 40px "Tiro Bangla"',
-  'italic 400 40px "Tiro Bangla"',
-  '400 40px "Hind Siliguri"',
-  '500 40px "Hind Siliguri"',
-  '600 40px "Hind Siliguri"',
-  '500 40px "Atma"',
-  '600 40px "Atma"',
-  '700 40px "Atma"',
-  '400 40px "Great Vibes"',
-];
-
-let fontsPromise;
-export function loadFonts(timeout = 6000) {
-  if (!document.fonts || !document.fonts.load) return Promise.resolve();
-  if (!fontsPromise) {
-    const sample = 'স্যরি প্রিয় তুমি ক্ষমা দুঃখিত ইতি — Sorry Dear 0123';
-    fontsPromise = Promise.all(FONT_SPECS.map((s) => document.fonts.load(s, sample).catch(() => null)));
-  }
-  return Promise.race([fontsPromise, new Promise((r) => setTimeout(r, timeout))]);
-}
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -43,11 +14,40 @@ export function rng(seed) {
   };
 }
 
+/* ---------- ফন্ট: বাংলা আর English এর জন্য আলাদা জোড়া ---------- */
+
 export const isLatin = (t) => /[A-Za-z]/.test(t) && !/[ঀ-৿]/.test(t);
 
-export function fontStr(size, family, weight = 400, style = 'normal') {
-  return `${style} ${weight} ${Math.max(1, Math.round(size))}px ${family}`;
+// প্রতিটা ভূমিকার (role) জন্য একটা বাংলা আর একটা English ফন্ট।
+// scale: একই px এ দুই লিপির চোখে-দেখা আকার কাছাকাছি রাখতে
+const ROLES = {
+  script: { bn: 'Galada', en: 'Great Vibes', enScale: 1.25, generic: 'cursive' },
+  serif: { bn: 'Tiro Bangla', en: 'Playfair Display', enScale: 0.92, generic: 'serif' },
+  display: { bn: 'Noto Serif Bengali', en: 'Playfair Display', enScale: 1, generic: 'serif' },
+  sans: { bn: 'Anek Bangla', en: 'Anek Bangla', enScale: 1, generic: 'sans-serif' },
+  round: { bn: 'Baloo Da 2', en: 'Baloo Da 2', enScale: 1, generic: 'sans-serif' },
+};
+
+export function fontFor(st, text) {
+  const r = ROLES[st.role] || ROLES.serif;
+  const en = isLatin(text);
+  const main = en ? r.en : r.bn;
+  const other = en ? r.bn : r.en;
+  // হাতের লেখার ফন্টে italic হয় না, তাই সেখানে style বাদ
+  const style = st.role === 'script' ? 'normal' : st.style || 'normal';
+  const weight = st.role === 'script' ? 400 : st.weight || 400;
+  return {
+    size: st.size * (en ? r.enScale : 1),
+    weight,
+    style,
+    family: `"${main}", "${other}", ${r.generic}`,
+    en,
+  };
 }
+
+export const fontStr = (f, size = f.size) => `${f.style} ${f.weight} ${Math.max(1, Math.round(size * 10) / 10)}px ${f.family}`;
+
+/* ---------- ছায়া, আলো, দানা ---------- */
 
 // shadowBlur ট্রান্সফর্মের সাথে স্কেল হয় না, তাই নিজে গুণ করে দিচ্ছি
 export function shadow(ctx, color, blur, ox = 0, oy = 0) {
@@ -66,7 +66,6 @@ export function noShadow(ctx) {
   ctx.shadowOffsetY = 0;
 }
 
-// নরম আলো/বোকে
 export function glow(ctx, x, y, r, rgb, a = 0.5) {
   const [R, G, B] = rgb;
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -99,9 +98,15 @@ export function grain(ctx, alpha = 0.06, mode = 'overlay') {
   ctx.restore();
 }
 
+export function linGrad(ctx, x0, y0, x1, y1, stops) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  stops.forEach((c, i) => g.addColorStop(Array.isArray(c) ? c[0] : i / (stops.length - 1), Array.isArray(c) ? c[1] : c));
+  return g;
+}
+
 /* ---------- আকার ---------- */
 
-// প্যারামেট্রিক হার্ট — (cx, cy) বাউন্ডিং বক্সের মাঝখান, w চওড়া (উচ্চতা ≈ 0.904w)
+// প্যারামেট্রিক হার্ট, ছোট অলংকারের জন্য। (cx, cy) মাঝখান, w চওড়া
 export function heartPath(ctx, cx, cy, w) {
   const k = w / 32;
   ctx.beginPath();
@@ -117,6 +122,25 @@ export function heartPath(ctx, cx, cy, w) {
   ctx.closePath();
 }
 
+// ফোলা ফোলা হার্ট, ছবির ফ্রেমের জন্য। উপরের খাঁজ অল্প, যাতে মাথা কাটা না পড়ে
+export function puffyHeartPath(ctx, cx, top, w, h = w * 0.9) {
+  const r = w * 0.275;
+  const d = w / 2 - r;
+  const ly = top + r;
+  const lx = cx - d;
+  const rx = cx + d;
+  const tn = Math.atan2(Math.sqrt(r * r - d * d), d);
+  const bottom = top + h;
+  const c = Math.SQRT1_2;
+  ctx.beginPath();
+  ctx.moveTo(cx, bottom);
+  ctx.bezierCurveTo(cx - w * 0.1, bottom - h * 0.12, lx - r * c - r * 0.42 * c, ly + r * c + r * 0.42 * c, lx - r * c, ly + r * c);
+  ctx.arc(lx, ly, r, Math.PI * 0.75, Math.PI * 2 - tn);
+  ctx.arc(rx, ly, r, Math.PI + tn, Math.PI * 2.25);
+  ctx.bezierCurveTo(rx + r * c + r * 0.42 * c, ly + r * c + r * 0.42 * c, cx + w * 0.1, bottom - h * 0.12, cx, bottom);
+  ctx.closePath();
+}
+
 export function roundRectPath(ctx, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -128,13 +152,18 @@ export function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-export function archPath(ctx, x, y, w, h) {
+export function archPath(ctx, x, y, w, h, br = 0) {
   const r = w / 2;
   ctx.beginPath();
-  ctx.moveTo(x, y + h);
-  ctx.lineTo(x, y + r);
+  ctx.moveTo(x, y + r);
   ctx.arc(x + r, y + r, r, Math.PI, 0);
-  ctx.lineTo(x + w, y + h);
+  if (br) {
+    ctx.arcTo(x + w, y + h, x, y + h, br);
+    ctx.arcTo(x, y + h, x, y, br);
+  } else {
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+  }
   ctx.closePath();
 }
 
@@ -157,7 +186,7 @@ export function sparkle(ctx, x, y, r, color) {
 
 /* ---------- ছবি ---------- */
 
-// crop = { zoom, fx, fy } — fx/fy হলো ছবির কোন বিন্দুটা স্লটের মাঝখানে থাকবে (0..1)
+// crop = { zoom, fx, fy }: fx/fy হলো ছবির কোন বিন্দুটা স্লটের মাঝখানে থাকবে (0..1)
 export function drawPhoto(ctx, img, crop, s) {
   const iw = img.width;
   const ih = img.height;
@@ -171,20 +200,18 @@ export function drawPhoto(ctx, img, crop, s) {
   ctx.drawImage(img, dx, dy, dw, dh);
 }
 
-// ছবি না দিলে সুন্দর একটা হার্ট
+// ছবি না দিলে নরম রঙের উপর একটা হার্ট
 export function photoOrPlaceholder(ctx, d, s, pal) {
   if (d.photo) return drawPhoto(ctx, d.photo, d.crop, s);
   const [a, b, hc] = pal;
-  const g = ctx.createLinearGradient(s.x, s.y, s.x + s.w, s.y + s.h);
-  g.addColorStop(0, a);
-  g.addColorStop(1, b);
-  ctx.fillStyle = g;
+  ctx.fillStyle = linGrad(ctx, s.x, s.y, s.x + s.w, s.y + s.h, [a, b]);
   ctx.fillRect(s.x, s.y, s.w, s.h);
   const cx = s.x + s.w / 2;
   const cy = s.y + s.h / 2;
   const m = Math.min(s.w, s.h);
+  glow(ctx, cx, cy, m * 0.6, [255, 255, 255], 0.35);
   ctx.save();
-  ctx.globalAlpha = 0.22;
+  ctx.globalAlpha = 0.2;
   ctx.strokeStyle = hc;
   ctx.lineWidth = 2;
   for (let i = 1; i <= 3; i++) {
@@ -193,8 +220,8 @@ export function photoOrPlaceholder(ctx, d, s, pal) {
   }
   ctx.restore();
   ctx.save();
-  shadow(ctx, 'rgba(0,0,0,0.18)', 30, 0, 10);
-  heartPath(ctx, cx, cy, m * 0.34);
+  shadow(ctx, 'rgba(0,0,0,0.16)', 30, 0, 10);
+  heartPath(ctx, cx, cy, m * 0.32);
   ctx.fillStyle = hc;
   ctx.fill();
   ctx.restore();
@@ -204,6 +231,17 @@ export function photoOrPlaceholder(ctx, d, s, pal) {
 }
 
 /* ---------- লেখা ---------- */
+
+// iPhone/Safari তে বাংলার মতো জটিল লিপিতে textAlign = 'center'/'right' ভুল জায়গায় আঁকে
+// (লেখা ডানে সরে যায়)। তাই সবসময় 'left' দিয়ে আঁকি আর মাঝখান নিজে হিসাব করি।
+function drawAligned(ctx, text, x, y, align, op = 'fill') {
+  const w = ctx.measureText(text).width;
+  const x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  ctx.textAlign = 'left';
+  if (op === 'stroke') ctx.strokeText(text, x0, y);
+  else ctx.fillText(text, x0, y);
+  return w;
+}
 
 const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('bn', { granularity: 'grapheme' }) : null;
 const graphemes = (s) => (segmenter ? Array.from(segmenter.segment(s), (x) => x.segment) : Array.from(s));
@@ -243,11 +281,12 @@ export function wrapLines(ctx, text, maxW) {
   return lines;
 }
 
+// একই সংখ্যক লাইনে রেখে লাইনগুলো যতটা সম্ভব সমান চওড়া করে
 function balance(ctx, text, maxW, n) {
-  let lo = maxW * 0.45;
+  let lo = maxW * 0.4;
   let hi = maxW;
   let best = null;
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     const mid = (lo + hi) / 2;
     const l = wrapLines(ctx, text, mid);
     if (l.length <= n) {
@@ -264,88 +303,106 @@ function ellipsize(ctx, line, maxW) {
   return `${g.join('').trimEnd()}…`;
 }
 
-// বাক্সে আঁটানোর জন্য ফন্ট সাইজ ছোট করে লাইন ভাঙে
+// বাক্সে আঁটানোর জন্য ফন্ট ছোট করে লাইন ভাঙে
 export function fitText(ctx, text, o) {
-  const { family, weight = 400, style = 'normal', maxW, maxH, max = 44, min = 26, lh = 1.6, balanced = true } = o;
-  let size = max;
+  const { maxW, maxH, min = 26, lh = 1.6, balanced = true } = o;
+  const f = fontFor(o, text);
+  const k = f.size / o.size;
+  let size = f.size;
+  const minSize = min * k;
   let lines;
   for (;;) {
-    ctx.font = fontStr(size, family, weight, style);
+    ctx.font = fontStr(f, size);
     lines = wrapLines(ctx, text, maxW);
-    if (lines.length * size * lh <= maxH || size <= min) break;
-    size -= 2;
+    if (lines.length * size * lh <= maxH || size <= minSize) break;
+    size = Math.max(minSize, size - 1);
   }
-  const maxLines = Math.max(1, Math.floor(maxH / (size * lh)));
+  const maxLines = Math.max(1, Math.floor(maxH / (size * lh) + 0.01));
   if (lines.length > maxLines) {
     lines = lines.slice(0, maxLines);
     lines[maxLines - 1] = ellipsize(ctx, lines[maxLines - 1], maxW);
   } else if (balanced && lines.length > 1 && !text.includes('\n')) {
     lines = balance(ctx, text, maxW, lines.length) || lines;
   }
-  return { size, lines, lineH: size * lh, font: ctx.font };
+  return { size, lines, lineH: size * lh, font: ctx.font, height: lines.length * size * lh };
 }
 
-// fitText এর ফল আঁকে; প্রতিটা লাইনের y ফেরত দেয়
+// fitText এর ফল আঁকে; প্রতিটা লাইনের মাঝখানের y ফেরত দেয়
 export function drawText(ctx, fit, o) {
-  const { x, y, h, color, align = 'center', valign = 'middle', maxW } = o;
-  const total = fit.lines.length * fit.lineH;
+  const { x, y, h = fit.height, color, align = 'center', valign = 'middle' } = o;
   let top = y;
-  if (valign === 'middle') top = y + (h - total) / 2;
-  else if (valign === 'bottom') top = y + h - total;
+  if (valign === 'middle') top = y + (h - fit.height) / 2;
+  else if (valign === 'bottom') top = y + h - fit.height;
   ctx.font = fit.font;
-  ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
   const ys = [];
   fit.lines.forEach((line, i) => {
     const ly = top + fit.lineH * (i + 0.5);
     ys.push(ly);
-    if (maxW) ctx.fillText(line, x, ly, maxW);
-    else ctx.fillText(line, x, ly);
+    drawAligned(ctx, line, x, ly, align);
   });
   return ys;
 }
 
-// এক লাইনের লেখা — চওড়া বেশি হলে নিজে থেকে ছোট হয়
+// এক লাইনের লেখা। চওড়া বেশি হলে নিজে থেকে ছোট হয়। আঁকা ফন্ট সাইজ ফেরত দেয়
 export function textLine(ctx, text, x, y, o) {
-  const {
-    family,
-    size,
-    weight = 400,
-    style = 'normal',
-    color,
-    align = 'center',
-    maxW = 960,
-    minScale = 0.42,
-    stroke,
-    strokeW = 0,
-    glowColor,
-    glowBlur = 0,
-  } = o;
-  if (!text) return size;
-  let sz = size;
-  ctx.font = fontStr(sz, family, weight, style);
+  if (!text) return 0;
+  const { color, align = 'center', maxW = 940, stroke, strokeW = 0, glowColor, glowBlur = 0 } = o;
+  const f = fontFor(o, text);
+  let sz = f.size;
+  ctx.font = fontStr(f, sz);
   const w = ctx.measureText(text).width;
   if (w > maxW) {
-    sz = Math.max(size * minScale, (sz * maxW) / w);
-    ctx.font = fontStr(sz, family, weight, style);
+    sz = (sz * maxW) / w;
+    ctx.font = fontStr(f, sz);
   }
-  ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   if (stroke) {
     ctx.save();
     ctx.lineJoin = 'round';
-    ctx.lineWidth = (strokeW * sz) / size;
+    ctx.lineWidth = (strokeW * sz) / f.size;
     ctx.strokeStyle = stroke;
-    ctx.strokeText(text, x, y, maxW);
+    drawAligned(ctx, text, x, y, align, 'stroke');
     ctx.restore();
   }
   ctx.save();
   if (glowColor) shadow(ctx, glowColor, glowBlur);
   ctx.fillStyle = color;
-  ctx.fillText(text, x, y, maxW);
+  drawAligned(ctx, text, x, y, align);
   ctx.restore();
   return sz;
+}
+
+// এক লাইনে আলাদা আলাদা ফন্টের কয়েকটা টুকরো (যেমন "ইতি," + নাম)। y = বেসলাইন
+export function textRuns(ctx, parts, x, y, o = {}) {
+  const { align = 'center', maxW = 940, gap = 14 } = o;
+  const items = parts
+    .filter((p) => p.text)
+    .map((p) => {
+      const f = fontFor(p, p.text);
+      return { ...p, f };
+    });
+  if (!items.length) return;
+  const measure = (k) =>
+    items.reduce((sum, it, i) => {
+      ctx.font = fontStr(it.f, it.f.size * k);
+      return sum + ctx.measureText(it.text).width + (i ? gap * k : 0);
+    }, 0);
+  let k = 1;
+  let total = measure(1);
+  if (total > maxW) {
+    k = maxW / total;
+    total = measure(k);
+  }
+  let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+  ctx.textBaseline = 'alphabetic';
+  items.forEach((it, i) => {
+    if (i) cx += gap * k;
+    ctx.font = fontStr(it.f, it.f.size * k);
+    ctx.fillStyle = it.color;
+    cx += drawAligned(ctx, it.text, cx, y + (it.dy || 0) * k, 'left');
+  });
 }
 
 export function toLine(to) {
@@ -354,9 +411,8 @@ export function toLine(to) {
   return /^প্রিয়/.test(t) ? `${t},` : `প্রিয় ${t},`;
 }
 
-export function headFont(text, bn = F.galada) {
-  return isLatin(text) ? { family: F.vibes, scale: 1.2 } : { family: bn, scale: 1 };
-}
+// চিঠির শেষে "ইতি," / "With love," (মূল লেখা যে ভাষায়, সেই ভাষায়)
+export const signOff = (message) => (isLatin(message) ? 'With love,' : 'ইতি,');
 
 /* ---------- মূল রেন্ডার ---------- */
 
@@ -373,6 +429,7 @@ export function renderCard(canvas, tpl, data, widthPx) {
   ctx.setTransform(w / W, 0, 0, w / W, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
+  if ('direction' in ctx) ctx.direction = 'ltr';
   ctx.save();
   tpl.draw(ctx, data);
   ctx.restore();

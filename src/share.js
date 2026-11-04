@@ -1,4 +1,4 @@
-// ডাউনলোড আর শেয়ার — কোনো সার্ভার লাগে না
+// ডাউনলোড আর শেয়ার, কোনো সার্ভার লাগে না
 
 const UA = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
 
