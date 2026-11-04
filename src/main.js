@@ -118,6 +118,7 @@ function show(id, push = true) {
   if (push) history.pushState({ screen: id }, '', id === 'home' ? location.pathname + location.search : `#${id}`);
   window.scrollTo(0, 0);
   if (id === 'editor') {
+    fitPreviewHeight(true);
     requestAnimationFrame(() => {
       sizePreview();
       drawPreview();
@@ -160,6 +161,33 @@ function sizePreview() {
     drawPreview();
   }
 }
+
+// ধাপ ১-এ ছবি না থাকলে নিচের অংশে যতটুকু জায়গা লাগে ঠিক ততটুকু রেখে বাকিটা প্রিভিউকে দিই,
+// যাতে ফোনে স্ক্রল না করেই সব দেখা যায়। অন্য ধাপে আর বড় স্ক্রিনে CSS এর মাপই থাকে।
+const wideLayout = matchMedia('(min-width: 900px)');
+function fitPreviewHeight(instant = false) {
+  if (state.step !== 1 || state.photo || wideLayout.matches) {
+    pwrap.style.removeProperty('height');
+    return;
+  }
+  const panel = $('.panel[data-step="1"]');
+  const avail = $('.editor-main').clientHeight;
+  if (!avail || !panel.offsetHeight) return;
+  const cs = getComputedStyle($('#panels'));
+  const need = panel.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + $('.actionbar').offsetHeight;
+  const h = `${Math.floor(Math.min(avail * 0.64, Math.max(avail * 0.3, avail - need - 1)))}px`;
+  if (pwrap.style.height === h) return;
+  if (instant) {
+    // প্রথমবার খোলার সময় বা স্ক্রিনের মাপ বদলালে অ্যানিমেশন ছাড়াই সরাসরি বসাই
+    pwrap.style.transition = 'none';
+    pwrap.style.height = h;
+    void pwrap.offsetHeight;
+    pwrap.style.removeProperty('transition');
+  } else pwrap.style.height = h;
+}
+
+new ResizeObserver(() => fitPreviewHeight(true)).observe($('.editor-main'));
+new ResizeObserver(() => fitPreviewHeight(true)).observe($('.panel[data-step="1"]'));
 
 function drawPreview() {
   if (rafId) return;
@@ -349,6 +377,7 @@ function updatePhotoUI() {
   $('#noPhotoNote').hidden = has;
   editorEl.classList.toggle('has-photo', has);
   if (!has) $('#dragHint').hidden = true;
+  fitPreviewHeight();
 }
 
 function buildFilters() {
@@ -515,6 +544,7 @@ function goStep(n) {
   state.step = n;
   editorEl.dataset.step = String(n);
   $$('.panel').forEach((p) => (p.hidden = Number(p.dataset.step) !== n));
+  fitPreviewHeight();
   $$('.stepper button').forEach((b) => {
     const s = Number(b.dataset.goto);
     if (s === n) b.setAttribute('aria-current', 'step');
