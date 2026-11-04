@@ -1,4 +1,5 @@
 import './style.css';
+import { inject as injectAnalytics } from '@vercel/analytics';
 import { TEMPLATES, getTemplate } from './card/templates.js';
 import { renderCard, W as CARD_W } from './card/render.js';
 import { loadFonts, loadUiFonts } from './fonts.js';
@@ -715,6 +716,9 @@ function makePetals() {
 /* ---------- শুরু ---------- */
 
 function init() {
+  // Vercel Web Analytics: শুধু কতজন সাইটে এল তা গোনে। কুকি নেই, ছবি বা লেখা কোথাও যায় না।
+  // dev সার্ভারে কিছু পাঠায় না, শুধু Vercel-এ deploy করা সাইটে কাজ করে।
+  injectAnalytics();
   loadDraft();
   for (const [key, el] of Object.entries(inputs)) el.value = state[key];
   buildChips('#toChips', RECIPIENTS, 'to');
