@@ -202,7 +202,8 @@ export function drawPhoto(ctx, img, crop, s) {
 
 // ছবি না দিলে নরম রঙের উপর একটা হার্ট
 export function photoOrPlaceholder(ctx, d, s, pal) {
-  if (d.photo) return drawPhoto(ctx, d.photo, d.crop, s);
+  // মুছে ফেলা (০ মাপের) ক্যানভাস drawImage এ দিলে error হয়, তাই সেটা ছবি না থাকার মতোই ধরি
+  if (d.photo?.width && d.photo?.height) return drawPhoto(ctx, d.photo, d.crop, s);
   const [a, b, hc] = pal;
   ctx.fillStyle = linGrad(ctx, s.x, s.y, s.x + s.w, s.y + s.h, [a, b]);
   ctx.fillRect(s.x, s.y, s.w, s.h);
@@ -238,9 +239,63 @@ function drawAligned(ctx, text, x, y, align, op = 'fill') {
   const w = ctx.measureText(text).width;
   const x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   ctx.textAlign = 'left';
-  if (op === 'stroke') ctx.strokeText(text, x0, y);
+  const paint = op === 'stroke' ? ctx.strokeStyle : ctx.fillStyle;
+  if (typeof paint !== 'string') paintedText(ctx, text, x0, y, w, op, paint);
+  else if (op === 'stroke') ctx.strokeText(text, x0, y);
   else ctx.fillText(text, x0, y);
   return w;
+}
+
+// iPhone/Safari তে gradient বা pattern রঙে বাংলা লেখা আঁকলে প্রথম অক্ষরের পর বাকিটা কেটে যায়
+// ("আমি দুঃখিত" হয়ে যায় শুধু "আ")। তাই এমন লেখা আগে আলাদা একটা ক্যানভাসে সাধারণ রঙে আঁকি,
+// তারপর gradient দিয়ে রং করে মূল ক্যানভাসে বসাই। ছায়া/আলো (shadow) মূল ক্যানভাসেই পড়ে।
+const EMOJI = /(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}️)[\p{Emoji_Modifier}️‍\p{Extended_Pictographic}]*/gu;
+let paintCanvas;
+function paintedText(ctx, text, x0, y, w, op, paint) {
+  const m = ctx.getTransform();
+  const k = Math.hypot(m.a, m.b) || 1;
+  const size = parseFloat(/([\d.]+)px/.exec(ctx.font)?.[1]) || 40;
+  const padX = size * 0.6;
+  const padY = size * 1.3;
+  // ডিভাইস-পিক্সেলের সাথে মিলিয়ে রাখি, যাতে লেখা ঝাপসা না হয়
+  const bx = Math.floor((x0 - padX) * k) / k;
+  const by = Math.floor((y - padY) * k) / k;
+  const pw = Math.ceil((w + padX * 2) * k) + 2;
+  const ph = Math.ceil(padY * 2 * k) + 2;
+  // একটা ক্যানভাসই বারবার ব্যবহার করি (iPhone এ ক্যানভাসের মেমরি সীমিত)
+  const c = (paintCanvas ||= document.createElement('canvas'));
+  if (c.width < pw || c.height < ph) {
+    c.width = Math.max(c.width, pw);
+    c.height = Math.max(c.height, ph);
+  }
+  const g = c.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, c.width, c.height);
+  g.setTransform(k, 0, 0, k, -bx * k, -by * k);
+  g.font = ctx.font;
+  g.textBaseline = ctx.textBaseline;
+  g.textAlign = 'left';
+  if ('direction' in g) g.direction = 'ltr';
+  if (op === 'stroke') {
+    g.lineWidth = ctx.lineWidth;
+    g.lineJoin = ctx.lineJoin;
+    g.strokeStyle = '#000';
+    g.strokeText(text, x0, y);
+  } else {
+    g.fillStyle = '#000';
+    g.fillText(text, x0, y);
+  }
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = paint;
+  g.fillRect(bx, by, pw / k, ph / k);
+  g.globalCompositeOperation = 'source-over';
+  if (op !== 'stroke') {
+    // ইমোজি থাকলে সেগুলো নিজের রঙেই থাকুক, gradient এর ছায়ামূর্তি না হয়ে
+    g.fillStyle = '#000';
+    for (const e of text.matchAll(EMOJI)) g.fillText(e[0], x0 + g.measureText(text.slice(0, e.index)).width, y);
+  }
+  ctx.drawImage(c, 0, 0, pw, ph, bx, by, pw / k, ph / k);
 }
 
 const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('bn', { granularity: 'grapheme' }) : null;

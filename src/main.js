@@ -20,7 +20,8 @@ import {
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const DRAFT_KEY = 'sorry-draft-v1';
+const DRAFT_KEY = 'sorry-draft-v2';
+const OLD_DRAFT_KEY = 'sorry-draft-v1';
 const MSG_MAX = 220;
 const EXPORT_W = 1440;
 
@@ -58,14 +59,22 @@ function cardData(over = {}) {
 
 /* ---------- ড্রাফট (ছবি ছাড়া) ---------- */
 
+// লেখা শুধু এই ট্যাবেই থাকে (sessionStorage): ভুলে রিফ্রেশ হলে বা অন্য অ্যাপ থেকে ফিরে এলে লেখা হারায় না,
+// কিন্তু ট্যাব বন্ধ করলেই সব মুছে যায়, পরেরবার একদম নতুন করে বানাতে হয়।
 function loadDraft() {
   try {
-    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+    // আগের ভার্সন localStorage এ রাখত, তাই ট্যাব বন্ধ করলেও পুরনো লেখা ফিরে আসত। সেটা মুছে দিই।
+    localStorage.removeItem(OLD_DRAFT_KEY);
+  } catch {
+    /* প্রাইভেট মোডে localStorage নাও থাকতে পারে */
+  }
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
     if (!d) return;
     for (const k of ['to', 'headline', 'message', 'from']) if (typeof d[k] === 'string') state[k] = d[k];
     if (TEMPLATES.some((t) => t.id === d.template)) state.template = d.template;
   } catch {
-    /* প্রাইভেট মোডে localStorage নাও থাকতে পারে */
+    /* ignore */
   }
 }
 
@@ -75,11 +84,20 @@ function saveDraft() {
   draftTimer = setTimeout(() => {
     try {
       const { to, headline, message, from, template } = state;
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ to, headline, message, from, template }));
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ to, headline, message, from, template }));
     } catch {
       /* ignore */
     }
   }, 300);
+}
+
+// iPhone এ ক্যানভাসের মোট মেমরি সীমিত; কাজ শেষ হওয়া বড় ক্যানভাস সাথে সাথে খালি করে দিই
+function freeCanvas(c) {
+  if (c && c.getContext) c.width = c.height = 0;
+}
+
+function freePhotos(keep) {
+  for (const c of state.filterCache.values()) if (c !== keep) freeCanvas(c);
 }
 
 /* ---------- টোস্ট ---------- */
@@ -280,6 +298,7 @@ async function handleFile(file) {
   }
   try {
     const src = await loadPhoto(file);
+    freePhotos();
     state.photoSrc = src;
     state.photo = src;
     state.filter = 'none';
@@ -316,6 +335,7 @@ drop.addEventListener('drop', (e) => {
 });
 
 $('#removePhoto').addEventListener('click', () => {
+  freePhotos();
   state.photoSrc = state.photo = null;
   state.filterCache = new Map();
   updatePhotoUI();
@@ -526,7 +546,7 @@ async function createCard() {
     await loadFonts();
     const c = document.createElement('canvas');
     renderCard(c, tpl(), cardData(), EXPORT_W);
-    const blob = await canvasToBlob(c, 'image/jpeg', 0.93);
+    const blob = await canvasToBlob(c, 'image/jpeg', 0.93).finally(() => freeCanvas(c));
     if (state.blobUrl) URL.revokeObjectURL(state.blobUrl);
     state.blob = blob;
     state.blobUrl = URL.createObjectURL(blob);
@@ -647,6 +667,7 @@ $$('[data-edit]').forEach((b) =>
   })
 );
 $('#newCard').addEventListener('click', () => {
+  freePhotos();
   Object.assign(state, {
     photoSrc: null,
     photo: null,
